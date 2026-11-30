@@ -14,8 +14,11 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import space.anatomyuniverse.musavacca.block.custom.MusavaccaPortalTrapdoorBlock;
+import space.anatomyuniverse.musavacca.block.custom.logic.VocoReceptorTarget;
 import space.anatomyuniverse.musavacca.block.entity.ModBlockEntities;
 import space.anatomyuniverse.musavacca.component.ModDataComponents;
+import space.anatomyuniverse.musavacca.teleport.HexTeleportDirectory;
+import space.anatomyuniverse.musavacca.teleport.PearlGlyph;
 import space.anatomyuniverse.musavacca.teleport.TeleportDeviceIdentity;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints.HexSource;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints;
@@ -41,7 +44,29 @@ import net.minecraft.world.level.storage.ValueOutput;
 //?}
 
 public final class MusavaccaPortalTrapdoorBlockEntity extends BlockEntity implements HexSource {
+    private static final String TAG_GLYPH = "pearl_glyph";
     private UUID deviceId = UUID.randomUUID();
+    private int glyph = -1;
+    private final VocoReceptorTarget receptorTarget = new VocoReceptorTarget();
+
+    public VocoReceptorTarget getReceptorTarget() {
+        return this.receptorTarget;
+    }
+
+    public int getGlyph() {
+        return this.glyph;
+    }
+
+    public void setGlyph(int glyph) {
+        int resolved = PearlGlyph.byId(glyph) == null ? -1 : glyph;
+        if (this.glyph == resolved) return;
+        this.glyph = resolved;
+        this.setChanged();
+        if (this.level != null && !this.level.isClientSide()) {
+            BlockState state = this.getBlockState();
+            this.level.sendBlockUpdated(this.getBlockPos(), state, state, Block.UPDATE_CLIENTS | Block.UPDATE_IMMEDIATE);
+        }
+    }
 
     public UUID getDeviceId() {
         return this.deviceId;
@@ -95,6 +120,14 @@ public final class MusavaccaPortalTrapdoorBlockEntity extends BlockEntity implem
 
     public void cleanupBeforeRemoval() {
         if (this.level instanceof ServerLevel serverLevel) {
+            HexTeleportDirectory.Endpoint endpoint = HexTeleportDirectory.get(serverLevel.getServer()).getEndpoint(this.deviceId).orElse(null);
+            if (endpoint == null || endpoint.kind() != HexTeleportDirectory.Kind.PORTAL_TRAPDOOR
+                    || !endpoint.ownerPos().equals(this.getBlockPos())) return;
+            //? if >=1.21.11 {
+            /*if (!endpoint.dimension().equals(serverLevel.dimension().identifier().toString())) return;
+            *///?} else {
+            if (!endpoint.dimension().equals(serverLevel.dimension().location().toString())) return;
+            //?}
             MusavaccaTrapdoorTeleportNetwork.removeTrapdoor(serverLevel, this.getDeviceId());
         }
     }
@@ -161,6 +194,13 @@ public final class MusavaccaPortalTrapdoorBlockEntity extends BlockEntity implem
                         : MusavaccaTints.NO_TINT);
         *///?}
         this.hexColor = MusavaccaTints.stored(loaded);
+        //? if >=1.21.5 {
+        int loadedGlyph = input.getIntOr(TAG_GLYPH, -1);
+        //?} else {
+        /*int loadedGlyph = input.contains(TAG_GLYPH, Tag.TAG_ANY_NUMERIC) ? input.getInt(TAG_GLYPH) : -1;
+        *///?}
+        this.glyph = PearlGlyph.byId(loadedGlyph) == null ? -1 : loadedGlyph;
+        this.receptorTarget.load(input);
     }
 
     @Override
@@ -175,6 +215,8 @@ public final class MusavaccaPortalTrapdoorBlockEntity extends BlockEntity implem
         /*super.saveAdditional(output, registries);
         *///?}
         output.putString("musavacca_device_id", this.deviceId.toString());
+        output.putInt(TAG_GLYPH, this.glyph);
+        this.receptorTarget.save(output);
         if (this.hasHexColor()) {
             output.putInt(MusavaccaTints.HEX_COLOR_KEY, this.hexColor);
         }

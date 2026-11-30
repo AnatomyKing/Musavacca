@@ -32,6 +32,7 @@ public record VocoCameraStartPayload(BlockPos pos, int receptorId) implements Cu
                     VocoCameraStartPayload::new);
 
     public static void open(ServerPlayer player, BlockPos pos, ReceptorPosition receptor) {
+        pos = VocoReceptorLogic.ownerPos(player.level(), pos);
         if (!VocoReceptorLogic.isReceptorLit(player.level(), pos, receptor)) return;
         VocoCameraServerSessions.begin(player, pos, receptor);
         player.connection.send(new VocoCameraStartPayload(pos.immutable(), receptor.id()));

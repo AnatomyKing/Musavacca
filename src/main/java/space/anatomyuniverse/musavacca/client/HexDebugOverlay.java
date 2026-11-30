@@ -14,18 +14,18 @@ import space.anatomyuniverse.musavacca.tint.MusavaccaTints;
 import java.util.List;
 import java.util.function.Consumer;
 
-//? if >=1.21.9 {
+//? if >=1.21.10 {
 /*import net.minecraft.client.gui.components.debug.DebugScreenDisplayer;
 import net.minecraft.client.gui.components.debug.DebugScreenEntry;
 *///?}
 //? if >=1.21.11 {
 /*import net.minecraft.resources.Identifier;
-*///?} else if >=1.21.9 <1.21.11 {
+*///?} else if >=1.21.10 <1.21.11 {
 /*import net.minecraft.resources.ResourceLocation;
 *///?} else {
 import net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent;
 //?}
-//? if >=1.21.9 {
+//? if >=1.21.10 {
 /*import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.neoforged.neoforge.client.event.RegisterDebugEntriesEvent;
@@ -58,7 +58,7 @@ public final class HexDebugOverlay {
         }
     }
 
-    //? if >=1.21.9 {
+    //? if >=1.21.10 {
     /*@SubscribeEvent
     public static void registerDebugEntries(RegisterDebugEntriesEvent event) {
         //? if >=1.21.11 {
@@ -81,7 +81,7 @@ public final class HexDebugOverlay {
                 });
     }
     *///?}
-    //? if <1.21.9 {
+    //? if <1.21.10 {
     @SubscribeEvent
     public static void onDebugText(CustomizeGuiOverlayEvent.DebugText event) {
         addHexDebugLines(event.getRight()::add);

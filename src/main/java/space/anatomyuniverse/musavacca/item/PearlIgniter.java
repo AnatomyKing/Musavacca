@@ -83,14 +83,6 @@ public final class PearlIgniter {
         return components;
     }
 
-    private static BlockState getCustomFireState(Level level, BlockPos pos) {
-        return ModBlocks.PEARL_FIRE.get().getPlacementState(level, pos);
-    }
-
-    private static EquipmentSlot slotForHand(InteractionHand hand) {
-        return hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND;
-    }
-
     public static boolean shouldOpenGui(Player player) {
         return player.pick(player.blockInteractionRange(), 1.0F, false).getType() == HitResult.Type.MISS;
     }
@@ -153,7 +145,9 @@ public final class PearlIgniter {
         BlockPos placePos = clickedPos.relative(context.getClickedFace());
         int hexColor = getStoredHexOrDefault(stack);
         if (level.isClientSide()) return previewClientPlacement(level, placePos);
-        if (PearlPortalCreator.tryCreatePortal(level, placePos, hexColor, player, context.getClickedFace())) {
+        InteractionResult portal = PearlPortalCreator.tryCreatePortal(level, placePos, hexColor, player, context.getClickedFace());
+        if (portal == InteractionResult.FAIL) return portal;
+        if (portal.consumesAction()) {
             playUseEffects(level, player, placePos, GameEvent.BLOCK_PLACE);
             triggerPlacedBlockCriterion(player, placePos, stack);
             damageStack(stack, player, context.getHand());
@@ -165,7 +159,7 @@ public final class PearlIgniter {
     private static InteractionResult previewClientPlacement(Level level, BlockPos placePos) {
         if (PearlPortalFrame.findIgnitableShape(level, placePos).isPresent()) return successResult(level);
         if (!level.getBlockState(placePos).canBeReplaced()) return InteractionResult.FAIL;
-        BlockState fireState = getCustomFireState(level, placePos);
+        BlockState fireState = ModBlocks.PEARL_FIRE.get().getPlacementState(level, placePos);
         if (!fireState.canSurvive(level, placePos)) return InteractionResult.FAIL;
         return successResult(level);
     }
@@ -175,7 +169,7 @@ public final class PearlIgniter {
         Player player = context.getPlayer();
         ItemStack stack = context.getItemInHand();
         if (!level.getBlockState(placePos).canBeReplaced()) return InteractionResult.FAIL;
-        BlockState fireState = getCustomFireState(level, placePos);
+        BlockState fireState = ModBlocks.PEARL_FIRE.get().getPlacementState(level, placePos);
         if (!fireState.canSurvive(level, placePos)) return InteractionResult.FAIL;
         boolean placed = level.setBlock(placePos, fireState, Block.UPDATE_NEIGHBORS);
         if (!placed) return InteractionResult.FAIL;
@@ -227,10 +221,6 @@ public final class PearlIgniter {
     }
 
     private static void damageStack(ItemStack stack, @Nullable Player player, InteractionHand hand) {
-        if (player instanceof ServerPlayer serverPlayer) {
-            stack.hurtAndBreak(1, serverPlayer, slotForHand(hand));
-        } else if (player != null) {
-            stack.hurtAndBreak(1, player, slotForHand(hand));
-        }
+        if (player != null) stack.hurtAndBreak(1, player, hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
     }
 }

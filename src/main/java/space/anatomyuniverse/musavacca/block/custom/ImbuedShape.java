@@ -85,7 +85,7 @@ public interface ImbuedShape extends PearlCopycatBlock, IBlockExtension {
         public Stairs(Properties properties) { super(Blocks.STONE.defaultBlockState(), properties); }
 
         @Override public Item asItem() { return ModBlocks.IMBUED_BLOCK.get().asItem(); }
-        @Override protected RenderShape getRenderShape(BlockState state) { return RenderShape.MODEL; }
+        @Override protected RenderShape getRenderShape(BlockState state) { return RenderShape.INVISIBLE; }
         @Override public BlockState fallbackState(BlockState state) { return Blocks.STONE_STAIRS.defaultBlockState(); }
         @Override protected float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
             return materialProgress(state, player, level, pos);
@@ -96,7 +96,7 @@ public interface ImbuedShape extends PearlCopycatBlock, IBlockExtension {
         public Slab(Properties properties) { super(properties); }
 
         @Override public Item asItem() { return ModBlocks.IMBUED_BLOCK.get().asItem(); }
-        @Override protected RenderShape getRenderShape(BlockState state) { return RenderShape.MODEL; }
+        @Override protected RenderShape getRenderShape(BlockState state) { return RenderShape.INVISIBLE; }
         @Override public BlockState fallbackState(BlockState state) { return Blocks.STONE_SLAB.defaultBlockState(); }
         @Override protected float getDestroyProgress(BlockState state, Player player, BlockGetter level, BlockPos pos) {
             return materialProgress(state, player, level, pos);

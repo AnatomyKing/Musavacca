@@ -21,6 +21,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 //? if >=1.21.11 {
 /*import net.minecraft.resources.Identifier;
 *///?} else {
@@ -119,7 +120,8 @@ public final class HexTeleportDirectory extends SavedData {
 
     public record EndpointKey(UUID deviceId, int slotId) {}
 
-    public record Endpoint(UUID deviceId, int slotId, Kind kind, int hexColor, String dimension, BlockPos ownerPos, boolean pending) {
+    public record Endpoint(
+            UUID deviceId, int slotId, Kind kind, int hexColor, String dimension, BlockPos ownerPos, boolean pending, int glyph) {
         public static final Codec<Endpoint> CODEC =
                 RecordCodecBuilder.create(i ->
                         i.group(
@@ -129,7 +131,8 @@ public final class HexTeleportDirectory extends SavedData {
                                         Codec.INT.fieldOf("hex").forGetter(Endpoint::hexColor),
                                         Codec.STRING.fieldOf("dimension").forGetter(Endpoint::dimension),
                                         BlockPos.CODEC.fieldOf("pos").forGetter(Endpoint::ownerPos),
-                                        Codec.BOOL.optionalFieldOf("pending", false).forGetter(Endpoint::pending))
+                                        Codec.BOOL.optionalFieldOf("pending", false).forGetter(Endpoint::pending),
+                                        Codec.INT.optionalFieldOf("glyph", -1).forGetter(Endpoint::glyph))
                                 .apply(i, Endpoint::new));
 
         public EndpointKey key() {
@@ -161,7 +164,11 @@ public final class HexTeleportDirectory extends SavedData {
 
         //?}
         public Endpoint queued(boolean value) {
-            return new Endpoint(this.deviceId, this.slotId, this.kind, this.hexColor, this.dimension, this.ownerPos, value);
+            return new Endpoint(this.deviceId, this.slotId, this.kind, this.hexColor, this.dimension, this.ownerPos, value, this.glyph);
+        }
+
+        private Endpoint withGlyph(int value) {
+            return new Endpoint(this.deviceId, this.slotId, this.kind, this.hexColor, this.dimension, this.ownerPos, this.pending, value);
         }
     }
 
@@ -217,7 +224,9 @@ public final class HexTeleportDirectory extends SavedData {
             if (endpoint.kind() == Kind.VOCO_CALLER && endpoint.slotId() != endpoint.hexColor()) continue;
             if (!endpoint.pending() && !this.canClaim(endpoint, endpoint.key())) continue;
             if (endpoint.pending() && !endpoint.kind().canQueueForAddress()) continue;
-            this.putRaw(endpoint);
+            Endpoint restored = this.assignGlyph(endpoint);
+            this.putRaw(restored);
+            if (!restored.equals(endpoint)) this.setDirty();
         }
     }
 
@@ -359,6 +368,24 @@ public final class HexTeleportDirectory extends SavedData {
         return (candidate.kind().isPortal() || candidate.kind().isDoor()) ? peers < 2 : peers == 0;
     }
 
+    private Endpoint assignGlyph(Endpoint candidate) {
+        if (!candidate.kind().isPortal() && !candidate.kind().isDoor()) return candidate.withGlyph(-1);
+        Endpoint previous = this.claims.get(candidate.key());
+        int preferred = previous != null && previous.kind() == candidate.kind() && previous.hexColor() == candidate.hexColor()
+                ? previous.glyph()
+                : candidate.glyph();
+        int used = 0;
+        for (Endpoint other : this.byHex(candidate.hexColor())) {
+            if (!other.key().equals(candidate.key()) && PearlGlyph.byId(other.glyph()) != null) used |= 1 << other.glyph();
+        }
+        if (PearlGlyph.byId(preferred) != null && (used & 1 << preferred) == 0) return candidate.withGlyph(preferred);
+        ArrayList<Integer> available = new ArrayList<>(PearlGlyph.values().length);
+        for (PearlGlyph glyph : PearlGlyph.values()) {
+            if ((used & 1 << glyph.id()) == 0) available.add(glyph.id());
+        }
+        return candidate.withGlyph(available.get(ThreadLocalRandom.current().nextInt(available.size())));
+    }
+
     public boolean isHexReserved(int hex) {
         ArrayList<EndpointKey> keys = this.activeByHex.get(normalizeHex(hex));
         return keys != null && !keys.isEmpty();
@@ -383,7 +410,8 @@ public final class HexTeleportDirectory extends SavedData {
                         normalized,
                         dimension.toString(),
                         pos.immutable(),
-                        false);
+                        false,
+                        -1);
         Endpoint previous = this.claims.get(candidate.key());
         if (previous != null && previous.kind() != kind) return new VocoRegistration(Result.INVALID_OWNER, null);
         boolean occupied = !this.canClaim(candidate, candidate.key());
@@ -394,18 +422,34 @@ public final class HexTeleportDirectory extends SavedData {
     }
 
     public Result checkPortalEndpoint(UUID portalId, int hexColor) {
-        if (portalId == null) return Result.INVALID_OWNER;
-        int others = 0;
-        ArrayList<EndpointKey> keys = this.activeByHex.get(normalizeHex(hexColor));
+        return this.checkPairedEndpoint(portalId, hexColor, Kind.PEARL_PORTAL);
+    }
+
+    public Result checkDoorEndpoint(UUID deviceId, int hex, Kind kind) {
+        return kind == null || !kind.isDoor() ? Result.INVALID_OWNER : this.checkPairedEndpoint(deviceId, hex, kind);
+    }
+
+    private Result checkPairedEndpoint(UUID deviceId, int hex, Kind kind) {
+        if (deviceId == null) return Result.INVALID_OWNER;
+        EndpointKey self = new EndpointKey(deviceId, 0);
+        Endpoint previous = this.claims.get(self);
+        if (previous != null && previous.kind() != kind) return Result.INVALID_OWNER;
+        int peers = 0;
+        ArrayList<EndpointKey> keys = this.activeByHex.get(normalizeHex(hex));
         if (keys != null)
             for (EndpointKey key : keys) {
                 Endpoint endpoint = this.claims.get(key);
-                if (endpoint == null) continue;
-                if (endpoint.kind() != Kind.PEARL_PORTAL) return Result.HEX_OCCUPIED;
-                if (!endpoint.deviceId().equals(portalId)) others++;
+                if (endpoint == null || key.equals(self)) continue;
+                if (endpoint.kind() != kind) return Result.HEX_OCCUPIED;
+                peers++;
             }
-        if (others >= 2) return Result.HEX_OCCUPIED;
-        return others == 0 ? Result.WAITING_FOR_SECOND_PORTAL : Result.LINKED_TO_EXISTING_PORTAL;
+        if (peers >= 2) return Result.HEX_OCCUPIED;
+        return switch (kind) {
+            case PEARL_PORTAL -> peers == 0 ? Result.WAITING_FOR_SECOND_PORTAL : Result.LINKED_TO_EXISTING_PORTAL;
+            case PORTAL_DOOR -> peers == 0 ? Result.WAITING_FOR_SECOND_DOOR : Result.LINKED_TO_EXISTING_DOOR;
+            case PORTAL_TRAPDOOR -> peers == 0 ? Result.WAITING_FOR_SECOND_TRAPDOOR : Result.LINKED_TO_EXISTING_TRAPDOOR;
+            default -> Result.INVALID_OWNER;
+        };
     }
 
     //? if >=1.21.11 {
@@ -416,7 +460,7 @@ public final class HexTeleportDirectory extends SavedData {
         if (portalId == null || dimension == null || shape == null) return Result.INVALID_OWNER;
         Result check = this.checkPortalEndpoint(portalId, hexColor);
         if (!check.success()) return check;
-        this.replace(
+        this.replace(this.assignGlyph(
                 new Endpoint(
                         portalId,
                         0,
@@ -424,7 +468,8 @@ public final class HexTeleportDirectory extends SavedData {
                         normalizeHex(hexColor),
                         dimension.toString(),
                         shape.minCorner().immutable(),
-                        false));
+                        false,
+                        -1)));
         return check;
     }
 
@@ -446,29 +491,16 @@ public final class HexTeleportDirectory extends SavedData {
 
     private Result registerPhysicalDoor(UUID deviceId, int hex, String dimension, BlockPos pos, Kind kind) {
         if (deviceId == null || dimension == null || pos == null) return Result.INVALID_OWNER;
-        Endpoint candidate = new Endpoint(deviceId, 0, kind, normalizeHex(hex), dimension, pos.immutable(), false);
-        Endpoint previous = this.claims.get(candidate.key());
-        if (previous != null && previous.kind() != kind) return Result.INVALID_OWNER;
-        if (!this.canClaim(candidate, candidate.key())) return Result.HEX_OCCUPIED;
-        int peers = 0;
-        ArrayList<EndpointKey> keys = this.activeByHex.get(candidate.hexColor());
-        if (keys != null)
-            for (EndpointKey key : keys) {
-                Endpoint other = this.claims.get(key);
-                if (other != null && other.kind() == kind && !key.equals(candidate.key())) peers++;
-            }
-        Result result =
-                kind == Kind.PORTAL_DOOR
-                        ? (peers == 0 ? Result.WAITING_FOR_SECOND_DOOR : Result.LINKED_TO_EXISTING_DOOR)
-                        : (peers == 0 ? Result.WAITING_FOR_SECOND_TRAPDOOR : Result.LINKED_TO_EXISTING_TRAPDOOR);
-        this.replace(candidate);
+        Result result = this.checkDoorEndpoint(deviceId, hex, kind);
+        if (!result.success()) return result;
+        this.replace(this.assignGlyph(new Endpoint(deviceId, 0, kind, normalizeHex(hex), dimension, pos.immutable(), false, -1)));
         return result;
     }
 
     public Result registerPhone(int hex, UUID playerId) {
         if (playerId == null) return Result.INVALID_OWNER;
         int normalized = normalizeHex(hex);
-        Endpoint phone = new Endpoint(playerId, normalized, Kind.VOCO_CALLER, normalized, "", BlockPos.ZERO, false);
+        Endpoint phone = new Endpoint(playerId, normalized, Kind.VOCO_CALLER, normalized, "", BlockPos.ZERO, false, -1);
         if (this.claims.containsKey(phone.key())) return Result.ALREADY_REGISTERED;
         if (!this.canClaim(phone, phone.key())) return Result.HEX_OCCUPIED;
         this.replace(phone);
@@ -509,7 +541,7 @@ public final class HexTeleportDirectory extends SavedData {
     public Optional<Endpoint> getEndpoint(UUID endpointId) {
         EndpointKey key = this.keysByEndpointId.get(endpointId);
         Endpoint endpoint = key == null ? null : this.claims.get(key);
-        return endpoint != null && !endpoint.pending() && !endpoint.kind().isDoor() && endpoint.kind() != Kind.VOCO_CALLER
+        return endpoint != null && !endpoint.pending() && endpoint.kind() != Kind.VOCO_CALLER
                 ? Optional.of(endpoint)
                 : Optional.empty();
     }
@@ -526,7 +558,7 @@ public final class HexTeleportDirectory extends SavedData {
 
     public List<Endpoint> getEndpointsByHex(int hex) {
         return this.byHex(hex).stream()
-                .filter(e -> e.kind().isVoco() || e.kind().isPortal())
+                .filter(e -> e.kind().isVoco() || e.kind().isPortal() || e.kind().isDoor())
                 .sorted(
                         Comparator.comparingInt(e ->
                                 switch (e.kind()) {
@@ -589,18 +621,10 @@ public final class HexTeleportDirectory extends SavedData {
 
     public Optional<Endpoint> removeOwner(String ownerKey) {
         Endpoint old = this.byOwner(ownerKey);
-        if (old == null || !old.kind().isVoco()) return Optional.empty();
+        if (old == null || !old.kind().isVoco() && !old.kind().isDoor()) return Optional.empty();
         this.removeRaw(old.key());
         this.setDirty();
         return old.pending() ? Optional.empty() : Optional.of(old);
-    }
-
-    public Optional<DoorEndpoint> removeDoorOwner(String ownerKey) {
-        Endpoint old = this.byOwner(ownerKey);
-        if (old == null || !old.kind().isDoor()) return Optional.empty();
-        this.removeRaw(old.key());
-        this.setDirty();
-        return Optional.of(DoorEndpoint.of(old));
     }
 
     public Optional<Endpoint> promotePendingForHex(int hex) {

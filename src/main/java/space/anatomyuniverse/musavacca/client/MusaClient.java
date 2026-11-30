@@ -14,6 +14,10 @@ import space.anatomyuniverse.musavacca.particle.ModParticleProviders;
 import space.anatomyuniverse.musavacca.particle.tinted.PearlBlockParticles;
 import space.anatomyuniverse.musavacca.render.MusaRenderLayers;
 import space.anatomyuniverse.musavacca.tint.ModTints;
+import space.anatomyuniverse.musavacca.tint.SpriteTint;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.common.NeoForge;
+import space.anatomyuniverse.musavacca.vococaller.VocoCallerTooltipClient;
 //? if <1.21.4 {
 /*import space.anatomyuniverse.musavacca.client.helmet.CustomHelmetModels;
 *///?}
@@ -22,6 +26,7 @@ public final class MusaClient {
     private MusaClient() {}
 
     public static void register(IEventBus modBus) {
+        NeoForge.EVENT_BUS.addListener((ClientPlayerNetworkEvent.LoggingOut event) -> SpriteTint.reset());
         ModTints.register(modBus);
         //? if <26.1 {
         modBus.addListener(MusaRenderLayers::onClientSetup);
@@ -34,6 +39,7 @@ public final class MusaClient {
         /*PearlIgniterModels.register(modBus);
         *///?}
         ModMenuEvents.register(modBus);
+        VocoCallerTooltipClient.register(modBus);
         ModEntityRenderers.register(modBus);
         modBus.addListener(PotassiumProjectileRenderer::register);
         PotassiumDropProtection.register();

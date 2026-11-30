@@ -6,8 +6,10 @@ package space.anatomyuniverse.musavacca.bar.hunger;
 import net.minecraft.resources.ResourceLocation;
 //?}
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.common.NeoForge;
 import space.anatomyuniverse.musavacca.MusaCore;
 //? if >=1.21.6 {
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
@@ -27,6 +29,11 @@ public final class BonusHungerClientModEvents {
         modBus.addListener(BonusHungerClientModEvents::registerClientPayloads);
         //?}
         modBus.addListener(BonusHungerClientModEvents::registerGuiLayers);
+        NeoForge.EVENT_BUS.addListener(BonusHungerClientModEvents::onLogout);
+    }
+
+    private static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        ClientBonusHungerData.reset();
     }
 
     //? if >=1.21.6 {

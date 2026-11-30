@@ -22,5 +22,8 @@ public final class ModParticleProviders {
         event.registerSpriteSet(ModParticleTypes.GLINSTER_BURST.get(), sprites -> new GlinsterParticle.Provider(sprites, true));
         event.registerSpriteSet(ModParticleTypes.HEX_SPORE_BLOSSOM_AIR.get(), HexSporeBlossomAirParticle.Provider::new);
         event.registerSpriteSet(ModParticleTypes.PEARL_G.get(), PearlGlyphPortalParticle.Provider::new);
+        event.registerSpriteSet(ModParticleTypes.PEARL_2.get(), PearlGlyphPortalParticle.Provider::new);
+        event.registerSpriteSet(ModParticleTypes.PEARL_H.get(), PearlGlyphPortalParticle.Provider::new);
+        event.registerSpriteSet(ModParticleTypes.PEARL_C.get(), PearlGlyphPortalParticle.Provider::new);
     }
 }

@@ -22,6 +22,7 @@ import space.anatomyuniverse.musavacca.block.entity.ModBlockEntities;
 import space.anatomyuniverse.musavacca.component.ModDataComponents;
 import space.anatomyuniverse.musavacca.portal.PearlPortalFrame;
 import space.anatomyuniverse.musavacca.portal.PearlPortalNetwork;
+import space.anatomyuniverse.musavacca.teleport.PearlGlyph;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints.HexSource;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints;
 import space.anatomyuniverse.musavacca.tint.BlockTintData;
@@ -42,6 +43,7 @@ import net.minecraft.world.level.storage.ValueOutput;
 
 public class PearlPortalBlockEntity extends BlockEntity implements HexSource {
     private static final String TAG_PORTAL_ID = "portal_id";
+    private static final String TAG_GLYPH = "pearl_glyph";
     private static final String TAG_ORIGIN_X = "origin_x";
     private static final String TAG_ORIGIN_Y = "origin_y";
     private static final String TAG_ORIGIN_Z = "origin_z";
@@ -54,6 +56,7 @@ public class PearlPortalBlockEntity extends BlockEntity implements HexSource {
     private static final String TAG_EXIT_ANCHOR_Y = "exit_anchor_y";
     private static final String TAG_EXIT_ANCHOR_Z = "exit_anchor_z";
     private UUID portalId = UUID.randomUUID();
+    private int glyph = -1;
     private int hexColor = MusavaccaTints.DEFAULT_TINT;
     private BlockPos originPos = null;
     private Direction.Axis axis = Direction.Axis.X;
@@ -77,8 +80,8 @@ public class PearlPortalBlockEntity extends BlockEntity implements HexSource {
         this.width = clampWidth(shape.width());
         this.height = clampHeight(shape.height());
         this.exitAnchorPos = shape.exitAnchorPos().immutable();
-        this.setChangedAndSync();
         PearlPortalNetwork.registerPortalBlock(this);
+        this.setChangedAndSync();
     }
 
     public boolean hasPortalData() {
@@ -104,6 +107,17 @@ public class PearlPortalBlockEntity extends BlockEntity implements HexSource {
 
     public UUID getPortalId() {
         return this.portalId;
+    }
+
+    public int getGlyph() {
+        return this.glyph;
+    }
+
+    public void setGlyph(int glyph) {
+        int resolved = PearlGlyph.byId(glyph) == null ? -1 : glyph;
+        if (this.glyph == resolved) return;
+        this.glyph = resolved;
+        this.setChangedAndSync();
     }
 
     @Override
@@ -221,6 +235,12 @@ public class PearlPortalBlockEntity extends BlockEntity implements HexSource {
         *///?}
         this.portalId = readUuid(input, TAG_PORTAL_ID, UUID.randomUUID());
         //? if >=1.21.5 {
+        int loadedGlyph = input.getIntOr(TAG_GLYPH, -1);
+        //?} else {
+        /*int loadedGlyph = input.contains(TAG_GLYPH, Tag.TAG_ANY_NUMERIC) ? input.getInt(TAG_GLYPH) : -1;
+        *///?}
+        this.glyph = PearlGlyph.byId(loadedGlyph) == null ? -1 : loadedGlyph;
+        //? if >=1.21.5 {
         this.hexColor = MusavaccaTints.stored(input.getIntOr(MusavaccaTints.HEX_COLOR_KEY, MusavaccaTints.DEFAULT_TINT));
         //?} else {
         /*this.hexColor =
@@ -279,6 +299,7 @@ public class PearlPortalBlockEntity extends BlockEntity implements HexSource {
         /*super.saveAdditional(output, provider);
         *///?}
         output.putString(TAG_PORTAL_ID, this.portalId.toString());
+        output.putInt(TAG_GLYPH, this.glyph);
         output.putInt(MusavaccaTints.HEX_COLOR_KEY, this.hexColor);
         BlockPos origin = this.getOriginPos();
         output.putInt(TAG_ORIGIN_X, origin.getX());

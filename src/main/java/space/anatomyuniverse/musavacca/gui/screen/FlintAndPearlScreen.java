@@ -22,7 +22,7 @@ import space.anatomyuniverse.musavacca.gui.menu.payloads.FlintAndPearlColorPaylo
 import space.anatomyuniverse.musavacca.item.PearlIgniter;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints;
 import space.anatomyuniverse.musavacca.tint.PearlTintProfiles;
-import space.anatomyuniverse.musavacca.tint.SpriteTintLayers;
+import space.anatomyuniverse.musavacca.tint.SpriteTint;
 
 import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
@@ -217,26 +217,11 @@ public class FlintAndPearlScreen extends AbstractContainerScreen<FlintAndPearlMe
         *///?} else {
         var source = minecraft.getGuiSprites().getSprite(sprite);
         //?}
-        var layers = MusavaccaTints.hasTint(rgb) && isPearlIcon(source.contents())
-                ? SpriteTintLayers.layers(source, PearlTintProfiles.FIRE_BLOCK.dynamic()) : null;
-        if (layers != null && layers.sprites() != null) {
-            int[] colors = SpriteTintLayers.palette(rgb, PearlTintProfiles.FIRE_BLOCK, layers.tones());
-            boolean rendered = false;
-            for (int i = 0; i < layers.sprites().length; i++) {
-                var layer = layers.sprites()[i];
-                if (layer == null) continue;
-                int color = colors[i];
-                //? if >=1.21.6 {
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, layer, x, y, 124, 156, 0xFF000000 | color);
-                //?} else if >=1.21.2 {
-                /*graphics.blitSprite(RenderType::guiTextured, layer, x, y, 124, 156, 0xFF000000 | color);
-                *///?} else {
-                /*graphics.blit(x, y, 0, 124, 156, layer,
-                        ((color >> 16) & 255) / 255.0F, ((color >> 8) & 255) / 255.0F, (color & 255) / 255.0F, 1.0F);
-                *///?}
-                rendered = true;
-            }
-            if (rendered) return;
+        var recolored = MusavaccaTints.hasTint(rgb) && isPearlIcon(source.contents())
+                ? SpriteTint.preview(source, rgb, PearlTintProfiles.FIRE_BLOCK) : null;
+        if (recolored != null) {
+            this.blit(graphics, recolored.atlasLocation(), x, y, 124, 156);
+            return;
         }
         //? if >=1.21.6 {
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, 124, 156);
@@ -1110,7 +1095,6 @@ public class FlintAndPearlScreen extends AbstractContainerScreen<FlintAndPearlMe
     //? if <26.1 {
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        this.renderBackground(graphics, mouseX, mouseY, partialTick);
         super.render(graphics, mouseX, mouseY, partialTick);
         this.renderTooltip(graphics, mouseX, mouseY);
     }

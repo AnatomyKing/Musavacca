@@ -30,13 +30,9 @@ public final class HexTeleportAddressNetwork {
             return;
         }
         HexTeleportDirectory directory = HexTeleportDirectory.get(server);
-        HexTeleportDirectory.Endpoint activeEndpoint = directory.removeOwner(ownerKey).orElse(null);
-        HexTeleportDirectory.DoorEndpoint doorEndpoint = directory.removeDoorOwner(ownerKey).orElse(null);
-        if (activeEndpoint != null) {
-            promotePendingForHex(server, activeEndpoint.hexColor());
-        }
-        if (doorEndpoint != null) {
-            promotePendingForHex(server, doorEndpoint.hexColor());
+        HexTeleportDirectory.Endpoint endpoint = directory.removeOwner(ownerKey).orElse(null);
+        if (endpoint != null) {
+            promotePendingForHex(server, endpoint.hexColor());
         }
     }
 

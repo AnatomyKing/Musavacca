@@ -4,9 +4,11 @@ import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
+import net.neoforged.neoforge.client.event.ScreenEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
 import space.anatomyuniverse.musavacca.MusaCore;
@@ -48,16 +50,33 @@ public final class BalanceClientModEvents {
         modBus.addListener(BalanceClientModEvents::registerGuiLayers);
         modBus.addListener(BalanceClientModEvents::registerKeyMappings);
         NeoForge.EVENT_BUS.addListener(BalanceClientModEvents::onClientTick);
+        NeoForge.EVENT_BUS.addListener(BalanceClientModEvents::onScreenRender);
+        NeoForge.EVENT_BUS.addListener(BalanceClientModEvents::onLogout);
     }
 
     //? if >=1.21.6 {
     private static void registerClientPayloads(RegisterClientPayloadHandlersEvent event) {
         event.register(BalanceSyncPayload.TYPE, (payload, context) -> ClientBalanceData.set(payload.balance(), payload.active()));
+        event.register(BalanceWarningPayload.TYPE, (payload, context) -> ClientBalanceData.warn(payload.requiredAmount()));
     }
     //?}
 
     private static void registerGuiLayers(RegisterGuiLayersEvent event) {
         event.registerAbove(VanillaGuiLayers.FOOD_LEVEL, BALANCE_LAYER, BalanceHud::render);
+    }
+
+    private static void onScreenRender(ScreenEvent.Render.Post event) {
+        Minecraft minecraft = Minecraft.getInstance();
+        //? if >=26.2 {
+        /*if (event.getScreen() != minecraft.gui.screen()) return;
+        *///?} else {
+        if (event.getScreen() != minecraft.screen) return;
+        //?}
+        BalanceHud.renderWarning(event.getGuiGraphics());
+    }
+
+    private static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        ClientBalanceData.reset();
     }
 
     private static void registerKeyMappings(RegisterKeyMappingsEvent event) {

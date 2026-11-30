@@ -20,7 +20,6 @@ import net.minecraft.client.renderer.item.ItemStackRenderState;
 //?}
 //? if >=1.21.9 {
 /*import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.item.ItemModelResolver;
 *///?} else {
@@ -38,6 +37,7 @@ import net.minecraft.world.item.ItemStack;
 *///?} else {
 public final class VocoTableRenderer implements BlockEntityRenderer<VocoTableBlockEntity> {
 //?}
+    private final FakeBlockRenderer<VocoTableBlockEntity> blocks;
     //? if >=1.21.9 {
     /*private final ItemModelResolver resolver;
     *///?} else if >=1.21.4 {
@@ -45,6 +45,7 @@ public final class VocoTableRenderer implements BlockEntityRenderer<VocoTableBlo
     //?}
 
     public VocoTableRenderer(BlockEntityRendererProvider.Context context) {
+        blocks = new FakeBlockRenderer<>(context);
         //? if >=1.21.9 {
         /*resolver = context.itemModelResolver();
         *///?}
@@ -56,16 +57,10 @@ public final class VocoTableRenderer implements BlockEntityRenderer<VocoTableBlo
     }
 
     @Override
-    public int getViewDistance() {
-        //? if >=1.21.11 {
-        /*return Minecraft.getInstance().options.getEffectiveRenderDistance() * 16;
-        *///?} else {
-        return 64;
-        //?}
-    }
+    public int getViewDistance() { return blocks.getViewDistance(); }
 
     //? if >=1.21.9 {
-    /*public static final class State extends BlockEntityRenderState {
+    /*public static final class State extends FakeBlockRenderer.State {
         private final ItemStackRenderState item = new ItemStackRenderState();
         private float rotation;
     }
@@ -78,7 +73,7 @@ public final class VocoTableRenderer implements BlockEntityRenderer<VocoTableBlo
     @Override
     public void extractRenderState(VocoTableBlockEntity entity, State state, float partialTick, Vec3 camera,
                                    ModelFeatureRenderer.CrumblingOverlay overlay) {
-        BlockEntityRenderState.extractBase(entity, state, overlay);
+        blocks.extractRenderState(entity, state, partialTick, camera, overlay);
         state.item.clear();
         if (!(entity.getLevel() instanceof ClientLevel level) || entity.getDisplayedItem().isEmpty()) return;
         resolver.updateForTopItem(state.item, entity.getDisplayedItem(), ItemDisplayContext.GROUND, level, null, 0);
@@ -87,6 +82,7 @@ public final class VocoTableRenderer implements BlockEntityRenderer<VocoTableBlo
 
     @Override
     public void submit(State state, PoseStack pose, SubmitNodeCollector collector, CameraRenderState camera) {
+        blocks.submit(state, pose, collector, camera);
         if (state.item.isEmpty()) return;
         int light = state.lightCoords;
         float rotation = state.rotation;
@@ -98,6 +94,11 @@ public final class VocoTableRenderer implements BlockEntityRenderer<VocoTableBlo
                        //?} else {
                        /*int overlay) {
                        *///?}
+        blocks.render(entity, partialTick, pose, buffers, light, overlay
+                //? if >=1.21.5 {
+                , camera
+                //?}
+        );
         ItemStack stack = entity.getDisplayedItem();
         if (stack.isEmpty() || !(entity.getLevel() instanceof ClientLevel level)) return;
         float rotation = (((level.getGameTime() % 400L) + partialTick) * 2.7F) % 360.0F;

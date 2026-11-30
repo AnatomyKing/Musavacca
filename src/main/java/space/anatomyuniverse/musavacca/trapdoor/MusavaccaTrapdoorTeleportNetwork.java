@@ -15,41 +15,59 @@ import java.util.UUID;
 public final class MusavaccaTrapdoorTeleportNetwork {
     private MusavaccaTrapdoorTeleportNetwork() {}
 
-    public static void refresh(MusavaccaPortalTrapdoorBlockEntity trapdoor) {
-        if (!(trapdoor.getLevel() instanceof ServerLevel level)) {
-            return;
-        }
-        BlockPos trapdoorPos = trapdoor.getBlockPos();
-        BlockState state = level.getBlockState(trapdoorPos);
+    public static boolean refresh(MusavaccaPortalTrapdoorBlockEntity trapdoor) {
+        if (!(trapdoor.getLevel() instanceof ServerLevel level)) return false;
+        BlockPos pos = trapdoor.getBlockPos();
+        BlockState state = level.getBlockState(pos);
+        trapdoor.setDeviceId(TeleportDeviceIdentity.unique(level, pos, trapdoor.getDeviceId()));
         if (!trapdoor.hasHexColor()
                 || !(state.getBlock() instanceof MusavaccaPortalTrapdoorBlock)
-                || !state.getValue(MusavaccaPortalTrapdoorBlock.LIT)
-                || !state.getValue(MusavaccaPortalTrapdoorBlock.LIT_PORTAL)
-                || !state.getValue(MusavaccaPortalTrapdoorBlock.PORTAL)) {
+                || !state.getValue(MusavaccaPortalTrapdoorBlock.LIT)) {
             removeTrapdoor(level, trapdoor.getDeviceId());
-            return;
+            trapdoor.setGlyph(-1);
+            return false;
         }
-        trapdoor.setDeviceId(TeleportDeviceIdentity.unique(level, trapdoorPos, trapdoor.getDeviceId()));
+        if (tryRegister(trapdoor).success()) return true;
+        HexTeleportDirectory.Endpoint previous = HexTeleportDirectory.get(level.getServer()).getEndpoint(trapdoor.getDeviceId()).orElse(null);
+        if (previous != null && previous.kind() == HexTeleportDirectory.Kind.PORTAL_TRAPDOOR
+                && previous.hexColor() != HexTeleportDirectory.normalizeHex(trapdoor.getHexColor())) {
+            trapdoor.setHexColor(previous.hexColor());
+            trapdoor.setGlyph(previous.glyph());
+            return true;
+        }
+        trapdoor.setGlyph(-1);
+        return false;
+    }
+
+    public static HexTeleportDirectory.Result tryRegister(MusavaccaPortalTrapdoorBlockEntity trapdoor) {
+        if (!(trapdoor.getLevel() instanceof ServerLevel level) || !trapdoor.hasHexColor()) {
+            return HexTeleportDirectory.Result.INVALID_OWNER;
+        }
+        BlockPos pos = trapdoor.getBlockPos();
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof MusavaccaPortalTrapdoorBlock)) {
+            return HexTeleportDirectory.Result.INVALID_OWNER;
+        }
+        trapdoor.setDeviceId(TeleportDeviceIdentity.unique(level, pos, trapdoor.getDeviceId()));
         MinecraftServer server = level.getServer();
         HexTeleportDirectory directory = HexTeleportDirectory.get(server);
-        String ownerKey = HexTeleportDirectory.trapdoorOwnerKey(trapdoor.getDeviceId());
-        HexTeleportDirectory.DoorEndpoint previous = directory.getTrapdoorEndpointByOwner(ownerKey).orElse(null);
+        HexTeleportDirectory.Endpoint previous = directory.getEndpoint(trapdoor.getDeviceId()).orElse(null);
         int previousHex = previous == null ? -1 : previous.hexColor();
         int resolvedHex = HexTeleportDirectory.normalizeHex(trapdoor.getHexColor());
         //? if >=1.21.11 {
-        /*HexTeleportDirectory.Result result =
-                directory.registerTrapdoorEndpoint(trapdoor.getDeviceId(), resolvedHex, level.dimension().identifier(), trapdoorPos);
+        /*HexTeleportDirectory.Result result = directory.registerTrapdoorEndpoint(
+                trapdoor.getDeviceId(), resolvedHex, level.dimension().identifier(), pos);
         *///?} else {
-        HexTeleportDirectory.Result result =
-                directory.registerTrapdoorEndpoint(trapdoor.getDeviceId(), resolvedHex, level.dimension().location(), trapdoorPos);
+        HexTeleportDirectory.Result result = directory.registerTrapdoorEndpoint(
+                trapdoor.getDeviceId(), resolvedHex, level.dimension().location(), pos);
         //?}
-        if (!result.success() && previousHex >= 0 && previousHex != resolvedHex) {
-            trapdoor.setHexColor(previousHex);
-            return;
+        if (result.success()) {
+            trapdoor.setGlyph(directory.getEndpoint(trapdoor.getDeviceId()).map(HexTeleportDirectory.Endpoint::glyph).orElse(-1));
+            if (previousHex >= 0 && previousHex != resolvedHex) {
+                HexTeleportAddressNetwork.addressChanged(server, previousHex, resolvedHex);
+            }
         }
-        if (result.success() && previousHex >= 0 && previousHex != resolvedHex) {
-            HexTeleportAddressNetwork.addressChanged(server, previousHex, resolvedHex);
-        }
+        return result;
     }
 
     public static void removeTrapdoor(ServerLevel level, UUID deviceId) {

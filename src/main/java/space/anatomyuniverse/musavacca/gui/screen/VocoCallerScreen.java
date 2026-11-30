@@ -7,9 +7,10 @@ import space.anatomyuniverse.musavacca.MusaCore;
 import space.anatomyuniverse.musavacca.gui.menu.VocoCallerMenu;
 import space.anatomyuniverse.musavacca.gui.menu.VocoDialerMenu;
 import space.anatomyuniverse.musavacca.gui.menu.payloads.VocoCallerStatePayload;
+import space.anatomyuniverse.musavacca.gui.menu.payloads.VocoDialerActionPayload;
 //? if >=1.21.9 {
 /*import net.minecraft.client.input.MouseButtonEvent;
-*///?}
+ *///?}
 //? if >=1.21.2 {
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 //?}
@@ -17,13 +18,13 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 //?} else {
 /*import net.neoforged.neoforge.network.PacketDistributor;
-*///?}
+ *///?}
 //? if >=1.21.2 <1.21.6 {
 /*import net.minecraft.client.renderer.RenderType;
-*///?}
+ *///?}
 //? if >=26.1 {
 /*import net.minecraft.client.gui.GuiGraphicsExtractor;
-*///?} else {
+ *///?} else {
 import net.minecraft.client.gui.GuiGraphics;
 //?}
 //? if >=1.21.2 {
@@ -33,19 +34,19 @@ import net.minecraft.client.gui.screens.inventory.EffectsInInventory;
 import net.minecraft.client.renderer.RenderPipelines;
 //?} else if <1.21.2 {
 /*import net.minecraft.client.gui.screens.inventory.EffectRenderingInventoryScreen;
-*///?}
+ *///?}
 //? if >=1.21.11 {
 /*import net.minecraft.resources.Identifier;
-*///?} else {
+ *///?} else {
 import net.minecraft.resources.ResourceLocation;
 //?}
 
 public final class VocoCallerScreen
         //? if >=1.21.2 {
         extends AbstractContainerScreen<VocoCallerMenu> {
-        //?} else {
-        /*extends EffectRenderingInventoryScreen<VocoCallerMenu> {
-        *///?}
+    //?} else {
+    /*extends EffectRenderingInventoryScreen<VocoCallerMenu> {
+     *///?}
     private static final int SELECTION_COUNT = VocoCallerMenu.ROW_COUNT * 2;
     //? if >=1.21.11 {
     /*private static final Identifier PHONE_SCREEN_TEXTURE = texture("phone_screen");
@@ -92,7 +93,7 @@ public final class VocoCallerScreen
     public VocoCallerScreen(VocoCallerMenu menu, Inventory playerInventory, Component title) {
         //? if >=26.1 {
         /*super(menu, playerInventory, title, 286, 206);
-        *///?} else {
+         *///?} else {
         super(menu, playerInventory, title);
         this.imageWidth = 286;
         this.imageHeight = 206;
@@ -105,6 +106,12 @@ public final class VocoCallerScreen
         this.ensureCaretOnFilledEntry();
     }
 
+    @Override
+    protected void init() {
+        super.init();
+        this.topPos -= 21;
+    }
+
     public int getEffectPanelX() {
         int right = this.leftPos + this.imageWidth + 2;
         if (this.width - right >= 120) return right;
@@ -114,12 +121,12 @@ public final class VocoCallerScreen
     }
 
     @Override
-    //? if >=26.1 {
+            //? if >=26.1 {
     /*public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractBackground(graphics, mouseX, mouseY, partialTick);
     *///?} else {
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
-    //?}
+        //?}
         this.tickHeldArrow();
         this.tickSpaceButton();
         blit(
@@ -129,6 +136,7 @@ public final class VocoCallerScreen
                 this.topPos,
                 126,
                 206);
+        this.dialer.updateChoices(this.menu);
         this.dialer.render(graphics, this.leftPos + 129, this.topPos + 42);
         nextLayer(graphics);
         blit(graphics, BUTTON_BAR_TEXTURE, this.leftPos + 129, this.topPos, 157, 39);
@@ -139,11 +147,11 @@ public final class VocoCallerScreen
     }
 
     @Override
-    //? if >=26.1 {
+            //? if >=26.1 {
     /*protected void extractLabels(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-    *///?} else {
+     *///?} else {
     protected void renderLabels(GuiGraphics graphics, int mouseX, int mouseY) {
-    //?}
+        //?}
         this.renderCurrentDialed(graphics);
         this.renderCallLists(graphics);
         this.renderSelectionCaret(graphics);
@@ -151,9 +159,9 @@ public final class VocoCallerScreen
 
     //? if >=26.1 {
     /*private void renderCurrentDialed(GuiGraphicsExtractor graphics) {
-    *///?} else {
+     *///?} else {
     private void renderCurrentDialed(GuiGraphics graphics) {
-    //?}
+        //?}
         this.drawHexCode(graphics, this.currentHexCode(), 52, 22);
     }
 
@@ -170,9 +178,9 @@ public final class VocoCallerScreen
 
     //? if >=26.1 {
     /*private void renderCallLists(GuiGraphicsExtractor graphics) {
-    *///?} else {
+     *///?} else {
     private void renderCallLists(GuiGraphics graphics) {
-    //?}
+        //?}
         for (int row = 0; row < VocoCallerMenu.ROW_COUNT; row++) {
             int y = 59 + row * 9;
             this.drawHexCode(graphics, this.menu.getRecentCall(row), 23, y);
@@ -182,9 +190,9 @@ public final class VocoCallerScreen
 
     //? if >=26.1 {
     /*private void drawHexCode(GuiGraphicsExtractor graphics, String hexCode, int x, int y) {
-    *///?} else {
+     *///?} else {
     private void drawHexCode(GuiGraphics graphics, String hexCode, int x, int y) {
-    //?}
+        //?}
         if (hexCode == null) return;
         for (int index = 0; index < Math.min(6, hexCode.length()); index++) {
             int symbol = Character.digit(hexCode.charAt(index), 16);
@@ -196,9 +204,9 @@ public final class VocoCallerScreen
 
     //? if >=26.1 {
     /*private void renderSelectionCaret(GuiGraphicsExtractor graphics) {
-    *///?} else {
+     *///?} else {
     private void renderSelectionCaret(GuiGraphics graphics) {
-    //?}
+        //?}
         if (!this.hasEntry(this.selectedPosition) || !this.isCaretVisible()) {
             return;
         }
@@ -213,17 +221,17 @@ public final class VocoCallerScreen
     }
 
     @Override
-    //? if >=1.21.9 {
+            //? if >=1.21.9 {
     /*public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         double mouseX = event.x();
         double mouseY = event.y();
         int button = event.button();
     *///?} else {
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-    //?}
+        //?}
         //? if >=1.21.9 {
         /*if (button != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(event, doubleClick);
-        *///?} else {
+         *///?} else {
         if (button != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseClicked(mouseX, mouseY, button);
         //?}
         if (this.contains(mouseX, mouseY, 52, 22, (6 - 1) * 4 + 5, 7)) {
@@ -249,11 +257,11 @@ public final class VocoCallerScreen
     }
 
     @Override
-    //? if >=1.21.9 {
+            //? if >=1.21.9 {
     /*public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
-    *///?} else {
+     *///?} else {
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
-    //?}
+        //?}
         //? if >=1.21.9 {
         /*double mouseX = event.x();
         double mouseY = event.y();
@@ -267,11 +275,11 @@ public final class VocoCallerScreen
     }
 
     @Override
-    //? if >=1.21.9 {
+            //? if >=1.21.9 {
     /*public boolean mouseReleased(MouseButtonEvent event) {
-    *///?} else {
+     *///?} else {
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
-    //?}
+        //?}
         //? if >=1.21.9 {
         /*int button = event.button();
         if (button != InputConstants.MOUSE_BUTTON_LEFT) return super.mouseReleased(event);
@@ -295,7 +303,7 @@ public final class VocoCallerScreen
         }
         //? if >=1.21.9 {
         /*return this.dialer.mouseReleased(button) || super.mouseReleased(event);
-        *///?} else {
+         *///?} else {
         return this.dialer.mouseReleased(button) || super.mouseReleased(mouseX, mouseY, button);
         //?}
     }
@@ -532,18 +540,24 @@ public final class VocoCallerScreen
         }
         String before = this.menu.getCurrentDialed();
         boolean completesCall =
-                buttonId > VocoDialerMenu.BUTTON_CLEAR
+                VocoDialerMenu.isAddressButton(buttonId)
                         || buttonId >= VocoDialerMenu.BUTTON_HEX_0
-                                && buttonId <= VocoDialerMenu.BUTTON_HEX_F
-                                && before != null
-                                && before.length() == 5;
+                        && buttonId <= VocoDialerMenu.BUTTON_HEX_F
+                        && before != null
+                        && before.length() == 5;
         if (!this.menu.clickMenuButton(this.minecraft.player, buttonId)) {
             return;
         }
-        if (completesCall) {
+        if (completesCall || VocoDialerMenu.isChoiceButton(buttonId)) {
             this.syncCallStateToServer();
         }
-        this.minecraft.gameMode.handleInventoryButtonClick(this.menu.containerId, buttonId);
+        VocoDialerActionPayload payload = new VocoDialerActionPayload(
+                this.menu.containerId, buttonId, this.menu.getRequestSequence(), this.menu.getChoiceToken());
+        //? if >=1.21.6 {
+        ClientPacketDistributor.sendToServer(payload);
+        //?} else {
+        /*PacketDistributor.sendToServer(payload);
+         *///?}
     }
 
     private void syncCallStateToServer() {
@@ -554,7 +568,7 @@ public final class VocoCallerScreen
         ClientPacketDistributor.sendToServer(payload);
         //?} else {
         /*PacketDistributor.sendToServer(payload);
-        *///?}
+         *///?}
     }
 
     @Override
@@ -571,33 +585,31 @@ public final class VocoCallerScreen
         this.clearPendingSpaceClick();
         this.clearButtonPress();
         this.dialer.cancel();
-        this.menu.commitPendingRecentCall();
         super.removed();
     }
 
     @Override
-    //? if >=26.1 {
+            //? if >=26.1 {
     /*public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
     *///?} else {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        this.renderBackground(graphics, mouseX, mouseY, partialTick);
         super.render(graphics, mouseX, mouseY, partialTick);
-    //?}
+        //?}
         //? if >=1.21.2 {
         int originalTopPos = this.topPos;
         this.topPos += 34;
         try {
             //? if >=26.1 {
             /*this.effects.extractRenderState(graphics, mouseX, mouseY);
-            *///?} else if >=1.21.11 {
+             *///?} else if >=1.21.11 {
             /*this.effects.render(graphics, mouseX, mouseY);
-            *///?} else if >=1.21.6 {
+             *///?} else if >=1.21.6 {
             this.effects.renderEffects(graphics, mouseX, mouseY);
             this.effects.renderTooltip(graphics, mouseX, mouseY);
             //?} else {
             /*this.effects.render(graphics, mouseX, mouseY, partialTick);
-            *///?}
+             *///?}
         } finally {
             this.topPos = originalTopPos;
         }
@@ -615,13 +627,13 @@ public final class VocoCallerScreen
 
     //? if >=1.21.11 {
     /*private static Identifier[]
-    *///?} else {
+     *///?} else {
     private static ResourceLocation[]
     //?}
-            createSymbolTextures() {
+    createSymbolTextures() {
         //? if >=1.21.11 {
         /*Identifier[] textures = new Identifier[16];
-        *///?} else {
+         *///?} else {
         ResourceLocation[] textures = new ResourceLocation[16];
         //?}
         for (int value = 0; value < textures.length; value++) {
@@ -636,30 +648,30 @@ public final class VocoCallerScreen
     *///?} else {
     private static ResourceLocation texture(String name) {
         return ResourceLocation.fromNamespaceAndPath(MusaCore.MOD_ID, "textures/gui/voco_caller/" + name + ".png");
-    //?}
+        //?}
     }
 
     //? if >=26.1 {
     /*private static void blit(GuiGraphicsExtractor graphics, Identifier texture, int x, int y, int width, int height) {
-    *///?} else if >=1.21.11 <26.1 {
+     *///?} else if >=1.21.11 <26.1 {
     /*private static void blit(GuiGraphics graphics, Identifier texture, int x, int y, int width, int height) {
-    *///?} else {
+     *///?} else {
     private static void blit(GuiGraphics graphics, ResourceLocation texture, int x, int y, int width, int height) {
-    //?}
+        //?}
         //? if >=1.21.6 {
         graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0.0F, 0.0F, width, height, width, height);
         //?} else if >=1.21.2 <1.21.6 {
         /*graphics.blit(RenderType::guiTextured, texture, x, y, 0.0F, 0.0F, width, height, width, height);
-        *///?} else {
+         *///?} else {
         /*graphics.blit(texture, x, y, 0.0F, 0.0F, width, height, width, height);
-        *///?}
+         *///?}
     }
 
     //? if >=26.1 {
     /*private static void nextLayer(GuiGraphicsExtractor graphics) {
-    *///?} else {
+     *///?} else {
     private static void nextLayer(GuiGraphics graphics) {
-    //?}
+        //?}
         //? if >=1.21.6 {
         graphics.nextStratum();
         //?}
@@ -680,9 +692,9 @@ public final class VocoCallerScreen
 
         //? if >=1.21.11 {
         /*private Identifier texture(boolean pressed) {
-        *///?} else {
+         *///?} else {
         private ResourceLocation texture(boolean pressed) {
-        //?}
+            //?}
             return switch (this) {
                 case LEFT -> pressed ? ARROW_LEFT_PRESSED_TEXTURE : ARROW_LEFT_TEXTURE;
                 case SPACE -> pressed ? SPACE_BUTTON_PRESSED_TEXTURE : SPACE_BUTTON_TEXTURE;

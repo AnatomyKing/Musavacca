@@ -1,4 +1,4 @@
-package space.anatomyuniverse.musavacca.block.entity.renderer;
+package space.anatomyuniverse.musavacca.render;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
@@ -24,22 +24,19 @@ import net.minecraft.world.phys.Vec3;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints;
 import space.anatomyuniverse.musavacca.tint.PearlTintProfiles;
 import space.anatomyuniverse.musavacca.tint.PearlTintProfiles.Settings;
-import space.anatomyuniverse.musavacca.tint.SpriteTintLayers;
+import space.anatomyuniverse.musavacca.tint.SpriteTint;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.WeakHashMap;
-import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Predicate;
 
 //? if >=26.1 {
 /*import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.client.renderer.block.BlockAndTintGetter;
-import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 *///?} else {
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.world.level.BlockAndTintGetter;
@@ -50,17 +47,20 @@ import net.neoforged.neoforge.client.model.quad.BakedColors;
 import org.joml.Vector3f;
 *///?}
 
-public final class LayeredBlockTint {
+public final class BlockTint {
     private static final Direction[] DIRECTIONS = Direction.values();
     private static final int ALL_FACES = (1 << DIRECTIONS.length) - 1;
-    private static final Map<BakedQuad, BakedQuad[][]> QUADS = new WeakHashMap<>();
+    private record QuadKey(BakedQuad quad, TextureAtlasSprite sprite) {}
+    private record BakedKey(BakedQuad quad, int color, boolean replace, int index, Vec3 offset) {}
+    private static final Cache<QuadKey, BakedQuad> QUADS = CacheBuilder.newBuilder().maximumSize(4096).build();
+    private static final Cache<BakedKey, BakedQuad> BAKED = CacheBuilder.newBuilder().maximumSize(4096).build();
     private static final Cache<List<BakedQuad>, Map<DynamicPearlTintSource.Texture, Double>> MATERIALS =
             CacheBuilder.newBuilder().maximumSize(256).build();
 
     public static void clearCaches() {
-        synchronized (QUADS) { QUADS.clear(); }
+        QUADS.invalidateAll();
+        BAKED.invalidateAll();
         MATERIALS.invalidateAll();
-        SpriteTintLayers.clearPalettes();
     }
 
     private static final Predicate<TextureAtlasSprite> PORTAL = sprite -> isPortal(sprite.contents());
@@ -79,7 +79,7 @@ public final class LayeredBlockTint {
     private int hiddenFaces;
     private int opaqueFaces;
 
-    private LayeredBlockTint(int color, Settings settings, Predicate<TextureAtlasSprite> filter,
+    private BlockTint(int color, Settings settings, Predicate<TextureAtlasSprite> filter,
                              Geometry geometry, @Nullable int[] cornerColors) {
         this.color = color;
         this.settings = Objects.requireNonNull(settings);
@@ -89,8 +89,8 @@ public final class LayeredBlockTint {
     }
 
     @Nullable
-    private static LayeredBlockTint of(int hex, Settings settings, Predicate<TextureAtlasSprite> filter) {
-        return MusavaccaTints.hasTint(hex) ? new LayeredBlockTint(hex, settings, filter, Geometry.MODEL, null) : null;
+    private static BlockTint of(int hex, Settings settings, Predicate<TextureAtlasSprite> filter) {
+        return MusavaccaTints.hasTint(hex) ? new BlockTint(hex, settings, filter, Geometry.MODEL, null) : null;
     }
 
     public static boolean isPortal(SpriteContents sprite) {
@@ -130,9 +130,9 @@ public final class LayeredBlockTint {
     }
 
     @Nullable
-    public static LayeredBlockTint forImbued(int hex) {
+    public static BlockTint forImbued(int hex) {
         return MusavaccaTints.hasTint(hex)
-                ? new LayeredBlockTint(hex, PearlTintProfiles.IMBUED_BLOCK, ALL, Geometry.COPIED_MATERIAL, null) : null;
+                ? new BlockTint(hex, PearlTintProfiles.IMBUED_BLOCK, ALL, Geometry.COPIED_MATERIAL, null) : null;
     }
 
     private static boolean opaque(BlockState state, BlockAndTintGetter level, BlockPos pos) {
@@ -144,8 +144,8 @@ public final class LayeredBlockTint {
         *///?}
     }
 
-    public static LayeredBlockTint forImbuedWorld(BlockAndTintGetter level, BlockPos pos, BlockState material, int hex) {
-        var tint = new LayeredBlockTint(hex, PearlTintProfiles.IMBUED_BLOCK, ALL, Geometry.COPIED_MATERIAL, null);
+    public static BlockTint forImbuedWorld(BlockAndTintGetter level, BlockPos pos, BlockState material, int hex) {
+        var tint = new BlockTint(hex, PearlTintProfiles.IMBUED_BLOCK, ALL, Geometry.COPIED_MATERIAL, null);
         if (!ImbuedBlock.fullMaterial(material, level, pos) || material.hasOffsetFunction()) return tint;
         boolean opaque = opaque(material, level, pos);
         for (Direction side : DIRECTIONS) {
@@ -225,27 +225,27 @@ public final class LayeredBlockTint {
     }
 
     @Nullable
-    public static LayeredBlockTint forBlock(BlockState state, int hex, List<Integer> corners) {
+    public static BlockTint forBlock(BlockState state, int hex, List<Integer> corners) {
         if (state.is(ModBlocks.VOCO_TABLE.get()) && hasPortalOverlay(state)) {
             int[] colors = new int[ReceptorPosition.COUNT];
             for (var receptor : ReceptorPosition.values()) {
                 colors[receptor.id()] = state.getValue(VocoTableBlock.portalProperty(receptor))
                         ? MusavaccaTints.multiColor(corners, receptor.id()) : MusavaccaTints.NO_TINT;
             }
-            return new LayeredBlockTint(hex, PearlTintProfiles.PORTAL_BLOCK, PORTAL, Geometry.MODEL, colors);
+            return new BlockTint(hex, PearlTintProfiles.PORTAL_BLOCK, PORTAL, Geometry.MODEL, colors);
         }
         if (isPortalCarrier(state)) {
             return hasPortalOverlay(state)
-                    ? new LayeredBlockTint(hex, PearlTintProfiles.PORTAL_BLOCK, PORTAL, Geometry.MODEL, null) : null;
+                    ? new BlockTint(hex, PearlTintProfiles.PORTAL_BLOCK, PORTAL, Geometry.MODEL, null) : null;
         }
         if (state.is(ModBlocks.PEARL_PORTAL.get()))
-            return new LayeredBlockTint(hex, PearlTintProfiles.PORTAL_BLOCK, PORTAL, Geometry.MODEL, null);
+            return new BlockTint(hex, PearlTintProfiles.PORTAL_BLOCK, PORTAL, Geometry.MODEL, null);
         if (state.is(ModBlocks.PEARL_FIRE.get()))
-            return new LayeredBlockTint(hex, PearlTintProfiles.FIRE_BLOCK, FIRE, Geometry.MODEL, null);
+            return new BlockTint(hex, PearlTintProfiles.FIRE_BLOCK, FIRE, Geometry.MODEL, null);
         return PearlFlameConversion.value(state, "lit") ? of(hex, PearlTintProfiles.forFlame(state), FLAME) : null;
     }
 
-    private static TextureAtlasSprite sprite(BakedQuad quad) {
+    public static TextureAtlasSprite sprite(BakedQuad quad) {
         //? if >=26.1 {
         /*return quad.materialInfo().sprite();
         *///?} else if >=1.21.5 {
@@ -282,18 +282,9 @@ public final class LayeredBlockTint {
         return cornerColors[receptor.id()];
     }
 
-    private static BakedQuad[] layers(BakedQuad quad, TextureAtlasSprite[] sprites, boolean dynamic) {
-        synchronized (QUADS) {
-            BakedQuad[][] variants = QUADS.computeIfAbsent(quad, key -> new BakedQuad[2][]);
-            int index = dynamic ? 1 : 0;
-            if (variants[index] != null) return variants[index];
-            BakedQuad[] result = new BakedQuad[sprites.length];
-            TextureAtlasSprite sprite = sprite(quad);
-            for (int i = 0; i < sprites.length; i++) {
-                if (sprites[i] != null) result[i] = remap(quad, sprite, sprites[i]);
-            }
-            return variants[index] = result;
-        }
+    private static BakedQuad recolor(BakedQuad quad, TextureAtlasSprite sprite) {
+        return QUADS.asMap().computeIfAbsent(new QuadKey(quad, sprite),
+                key -> remap(key.quad(), sprite(key.quad()), key.sprite()));
     }
 
     public <T> boolean prepareMaterial(Iterable<T> parts, BiFunction<T, Direction, List<BakedQuad>> quads) {
@@ -306,8 +297,8 @@ public final class LayeredBlockTint {
         if (enclosed() && fullyHidden(all)) return false;
         if (!analyzesMaterial()) return true;
         if (!imbued()) all.removeIf(quad -> !filter.test(sprite(quad)));
-        var faces = MATERIALS.asMap().computeIfAbsent(all, LayeredBlockTint::textureWeights);
-        materialPalette = SpriteTintLayers.materialPalette(color, faces);
+        var faces = MATERIALS.asMap().computeIfAbsent(all, BlockTint::textureWeights);
+        materialPalette = SpriteTint.materialPalette(color, faces);
         return true;
     }
 
@@ -321,10 +312,10 @@ public final class LayeredBlockTint {
     private static Map<DynamicPearlTintSource.Texture, Double> textureWeights(List<BakedQuad> quads) {
         Map<DynamicPearlTintSource.Texture, Double> weights = new HashMap<>();
         for (BakedQuad quad : quads) {
-            var layers = SpriteTintLayers.layers(sprite(quad), true);
-            if (layers == null || layers.tones().texture() == null) continue;
+            var data = SpriteTint.data(sprite(quad), true);
+            if (data == null || data.tones().texture() == null) continue;
             double area = area(quad);
-            if (area > 0.0 && Double.isFinite(area)) weights.merge(layers.tones().texture(), area, Double::sum);
+            if (area > 0.0 && Double.isFinite(area)) weights.merge(data.tones().texture(), area, Double::sum);
         }
         return Map.copyOf(weights);
     }
@@ -357,61 +348,23 @@ public final class LayeredBlockTint {
         return 0.5 * Math.sqrt(cx * cx + cy * cy + cz * cz);
     }
 
-    private int[] palette(int color, SpriteTintLayers.Tones tones) {
+    private int[] palette(int color, SpriteTint.Tones tones) {
         return settings.dynamic() && materialPalette != null ? materialPalette.colors(tones.texture())
-                : SpriteTintLayers.palette(color, settings, tones);
+                : SpriteTint.palette(color, settings, tones);
     }
 
-    public void emit(BakedQuad quad, BiConsumer<BakedQuad, Integer> output) {
-        if (hidden(quad)) return;
-        emitVisible(quad, output);
-    }
-
-    private void emitVisible(BakedQuad quad, BiConsumer<BakedQuad, Integer> output) {
+    @Nullable
+    public BakedQuad apply(BakedQuad quad) {
+        if (hidden(quad)) return null;
         TextureAtlasSprite sprite = sprite(quad);
-        if (!filter.test(sprite)) {
-            output.accept(quad, MusavaccaTints.NO_TINT);
-            return;
-        }
+        if (!filter.test(sprite)) return quad;
         int color = color(quad);
-        boolean dynamic = settings.dynamic();
-        var data = MusavaccaTints.hasTint(color) ? SpriteTintLayers.layers(sprite, dynamic) : null;
-        if (data == null || data.sprites() == null) {
-            output.accept(quad, MusavaccaTints.NO_TINT);
-            return;
-        }
+        var data = MusavaccaTints.hasTint(color) ? SpriteTint.data(sprite, settings.dynamic()) : null;
+        if (data == null) return quad;
         int[] colors = palette(color, data.tones());
-        if (colors == null || colors.length == 0) {
-            output.accept(quad, MusavaccaTints.NO_TINT);
-            return;
-        }
-        BakedQuad[] layers = layers(quad, data.sprites(), dynamic);
-        boolean emitted = false;
-        for (int i = 0; i < layers.length; i++) {
-            if (layers[i] == null) continue;
-            output.accept(layers[i], colors[i]);
-            emitted = true;
-        }
-        if (!emitted) output.accept(quad, MusavaccaTints.NO_TINT);
-    }
-
-    public static BakedQuad itemTintIndex(BakedQuad quad, int index) {
-        //? if >=1.21.11 {
-        /*return new BakedQuad(quad.position0(), quad.position1(), quad.position2(), quad.position3(),
-                quad.packedUV0(), quad.packedUV1(), quad.packedUV2(), quad.packedUV3(),
-                //? if >=26.1 {
-                /^quad.direction(), itemMaterial(quad.materialInfo(), index), quad.bakedNormals(), quad.bakedColors());
-                ^///?} else {
-                index, quad.direction(), quad.sprite(), quad.shade(), quad.lightEmission(),
-                quad.bakedNormals(), quad.bakedColors(), quad.hasAmbientOcclusion());
-                //?}
-        *///?} else if >=1.21.5 {
-        return new BakedQuad(quad.vertices(), index, quad.direction(), quad.sprite(), quad.shade(), quad.lightEmission(), quad.hasAmbientOcclusion());
-        //?} else if >=1.21.3 {
-        /*return new BakedQuad(quad.getVertices(), index, quad.getDirection(), quad.getSprite(), quad.isShade(), quad.getLightEmission(), quad.hasAmbientOcclusion());
-        *///?} else {
-        /*return new BakedQuad(quad.getVertices(), index, quad.getDirection(), quad.getSprite(), quad.isShade(), quad.hasAmbientOcclusion());
-        *///?}
+        if (colors == null || colors.length == 0) return quad;
+        TextureAtlasSprite recolored = SpriteTint.sprite(sprite, data, colors);
+        return recolored == null ? quad : recolor(quad, recolored);
     }
 
     //? if >=26.1 {
@@ -479,9 +432,7 @@ public final class LayeredBlockTint {
 
     //? if >=26.1 {
     /*private static BakedQuad.MaterialInfo material(BakedQuad.MaterialInfo info, TextureAtlasSprite sprite) {
-        return new BakedQuad.MaterialInfo(sprite,
-                info.layer() == ChunkSectionLayer.SOLID ? ChunkSectionLayer.CUTOUT : info.layer(),
-                info.itemRenderType(),
+        return new BakedQuad.MaterialInfo(sprite, info.layer(), info.itemRenderType(),
                 //? if >=26.3 {
                 /^info.itemGlintRenderType(), info.itemGlintSpecialRenderType(),
                 info.tintIndex(), info.shadeDirectionOverride(),
@@ -511,14 +462,24 @@ public final class LayeredBlockTint {
                 | ((original & 255) * (tint & 255) / 255);
     }
 
+    private static int bakeColor(int original, int tint, boolean replace) {
+        return replace ? (original & 0xFF000000) | (tint & 0xFFFFFF) : multiply(original, tint);
+    }
+
     public static BakedQuad bake(BakedQuad quad, int color, boolean replace, boolean clearTint, Vec3 translation) {
         int index = clearTint ? -1 : tintIndex(quad);
         if (color == MusavaccaTints.NO_TINT && index == tintIndex(quad) && translation.equals(Vec3.ZERO)) return quad;
+        return BAKED.asMap().computeIfAbsent(new BakedKey(quad, color, replace, index, translation),
+                key -> bake(key.quad(), key.color(), key.replace(), key.index(), key.offset()));
+    }
+
+    private static BakedQuad bake(BakedQuad quad, int color, boolean replace, int index, Vec3 translation) {
         //? if >=1.21.11 {
         /*BakedColors colors = color == MusavaccaTints.NO_TINT ? quad.bakedColors()
-                : replace ? BakedColors.of(0xFF000000 | color)
-                : BakedColors.of(multiply(quad.bakedColors().color(0), color), multiply(quad.bakedColors().color(1), color),
-                        multiply(quad.bakedColors().color(2), color), multiply(quad.bakedColors().color(3), color));
+                : BakedColors.of(bakeColor(quad.bakedColors().color(0), color, replace),
+                        bakeColor(quad.bakedColors().color(1), color, replace),
+                        bakeColor(quad.bakedColors().color(2), color, replace),
+                        bakeColor(quad.bakedColors().color(3), color, replace));
         return new BakedQuad(
                 new Vector3f(quad.position0()).add((float) translation.x, (float) translation.y, (float) translation.z),
                 new Vector3f(quad.position1()).add((float) translation.x, (float) translation.y, (float) translation.z),
@@ -544,7 +505,7 @@ public final class LayeredBlockTint {
             vertices[offset + 1] = Float.floatToRawIntBits(Float.intBitsToFloat(vertices[offset + 1]) + (float) translation.y);
             vertices[offset + 2] = Float.floatToRawIntBits(Float.intBitsToFloat(vertices[offset + 2]) + (float) translation.z);
             if (color != MusavaccaTints.NO_TINT) {
-                int argb = replace ? 0xFF000000 | color : multiply(swapRedBlue(vertices[offset + 3]), color);
+                int argb = bakeColor(swapRedBlue(vertices[offset + 3]), color, replace);
                 vertices[offset + 3] = swapRedBlue(argb);
             }
         }

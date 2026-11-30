@@ -2,14 +2,15 @@ package space.anatomyuniverse.musavacca.portal;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import space.anatomyuniverse.musavacca.MusaMessages;
 import space.anatomyuniverse.musavacca.block.ModBlocks;
 import space.anatomyuniverse.musavacca.block.entity.custom.PearlPortalBlockEntity;
 import space.anatomyuniverse.musavacca.teleport.HexTeleportDirectory;
@@ -22,12 +23,12 @@ public final class PearlPortalCreator {
 
     private static final int PORTAL_SET_FLAGS = Block.UPDATE_NEIGHBORS | Block.UPDATE_CLIENTS;
 
-    public static boolean tryCreatePortal(
+    public static InteractionResult tryCreatePortal(
             Level level, BlockPos insidePos, int hexColor, @Nullable Player player, @Nullable Direction ignitionFace) {
         var optionalShape = PearlPortalFrame.findIgnitableShape(level, insidePos);
-        if (optionalShape.isEmpty()) return false;
-        if (level.isClientSide()) return true;
-        if (!(level instanceof ServerLevel serverLevel)) return false;
+        if (optionalShape.isEmpty()) return InteractionResult.PASS;
+        if (level.isClientSide()) return InteractionResult.SUCCESS;
+        if (!(level instanceof ServerLevel serverLevel)) return InteractionResult.FAIL;
         int normalizedHex = MusavaccaTints.rgb(hexColor);
         PearlPortalFrame.Shape detectedShape = optionalShape.get();
         Direction frontDirection = determineFrontDirection(detectedShape, ignitionFace, player);
@@ -35,22 +36,9 @@ public final class PearlPortalCreator {
         BlockPos exitAnchor = determineExitAnchor(frontOrientedShape, insidePos, ignitionFace, player);
         Direction upDirection = determineUpDirection(frontOrientedShape, exitAnchor, insidePos, player);
         PearlPortalFrame.Shape shape = frontOrientedShape.withUpDirection(upDirection).withExitAnchor(exitAnchor);
-        if (containsExistingPortalBlock(serverLevel, shape)) {
-            sendActionBar(player, "This Pearl portal is already active.");
-            return false;
-        }
+        if (containsExistingPortalBlock(serverLevel, shape)) return InteractionResult.FAIL;
         UUID portalId = UUID.randomUUID();
         HexTeleportDirectory directory = HexTeleportDirectory.get(serverLevel.getServer());
-        HexTeleportDirectory.Result preCheck = directory.checkPortalEndpoint(portalId, normalizedHex);
-        if (!preCheck.success()) {
-            sendActionBar(player, "Pearl address #" + toHex(normalizedHex) + " is already occupied.");
-            return false;
-        }
-        placePortalBlocks(serverLevel, shape);
-        if (!initializePortalBlockEntities(serverLevel, shape, portalId, normalizedHex)) {
-            rollbackPlacedPortal(serverLevel, shape, portalId);
-            return false;
-        }
         //? if >=1.21.11 {
         /*HexTeleportDirectory.Result result =
                 directory.registerPortalEndpoint(portalId, normalizedHex, serverLevel.dimension().identifier(), shape);
@@ -59,12 +47,17 @@ public final class PearlPortalCreator {
                 directory.registerPortalEndpoint(portalId, normalizedHex, serverLevel.dimension().location(), shape);
         //?}
         if (!result.success()) {
-            rollbackPlacedPortal(serverLevel, shape, portalId);
-            sendActionBar(player, "Pearl address #" + toHex(normalizedHex) + " is already occupied.");
-            return false;
+            if (result == HexTeleportDirectory.Result.HEX_OCCUPIED) MusaMessages.hexOccupied(player, normalizedHex);
+            return InteractionResult.FAIL;
         }
-        sendCreationMessage(player, result, normalizedHex);
-        return true;
+        boolean initialized = false;
+        try {
+            placePortalBlocks(serverLevel, shape);
+            initialized = initializePortalBlockEntities(serverLevel, shape, portalId, normalizedHex);
+            return initialized ? InteractionResult.SUCCESS : InteractionResult.FAIL;
+        } finally {
+            if (!initialized) rollbackPlacedPortal(serverLevel, shape, portalId);
+        }
     }
 
     private static Direction determineFrontDirection(
@@ -104,15 +97,16 @@ public final class PearlPortalCreator {
     }
 
     private static boolean initializePortalBlockEntities(ServerLevel level, PearlPortalFrame.Shape shape, UUID portalId, int hexColor) {
-        boolean[] missingBlockEntity = {false};
+        boolean[] failed = {false};
         shape.forEachInteriorBlock(pos -> {
             if (level.getBlockEntity(pos) instanceof PearlPortalBlockEntity portalBlockEntity) {
                 portalBlockEntity.initializePortal(portalId, hexColor, shape);
+                if (portalBlockEntity.getGlyph() < 0) failed[0] = true;
             } else {
-                missingBlockEntity[0] = true;
+                failed[0] = true;
             }
         });
-        return !missingBlockEntity[0];
+        return !failed[0];
     }
 
     private static boolean containsExistingPortalBlock(ServerLevel level, PearlPortalFrame.Shape shape) {
@@ -126,36 +120,12 @@ public final class PearlPortalCreator {
     }
 
     private static void rollbackPlacedPortal(ServerLevel level, PearlPortalFrame.Shape shape, UUID portalId) {
-        boolean[] triggeredPhysicalCollapse = {false};
-        shape.forEachInteriorBlock(pos -> {
-            if (triggeredPhysicalCollapse[0]) return;
-            if (level.getBlockState(pos).is(ModBlocks.PEARL_PORTAL.get())) {
-                triggeredPhysicalCollapse[0] = true;
-                level.destroyBlock(pos, false);
-            }
-        });
-        PearlPortalNetwork.removePortal(level, portalId);
-    }
-
-    private static void sendCreationMessage(@Nullable Player player, HexTeleportDirectory.Result result, int hexColor) {
-        if (result == HexTeleportDirectory.Result.LINKED_TO_EXISTING_PORTAL) {
-            sendActionBar(player, "Pearl portals linked with address #" + toHex(hexColor) + ".");
-            return;
+        try {
+            shape.forEachInteriorBlock(pos -> {
+                if (level.getBlockState(pos).is(ModBlocks.PEARL_PORTAL.get())) level.destroyBlock(pos, false);
+            });
+        } finally {
+            PearlPortalNetwork.removePortal(level, portalId);
         }
-        sendActionBar(player, "Pearl portal address #" + toHex(hexColor) + " is waiting for its pair.");
-    }
-
-    private static void sendActionBar(@Nullable Player player, String message) {
-        if (player != null) {
-            //? if >=26.1 {
-            /*player.sendOverlayMessage(Component.literal(message));
-            *///?} else {
-            player.displayClientMessage(Component.literal(message), true);
-            //?}
-        }
-    }
-
-    private static String toHex(int color) {
-        return String.format("%06X", MusavaccaTints.rgb(color));
     }
 }

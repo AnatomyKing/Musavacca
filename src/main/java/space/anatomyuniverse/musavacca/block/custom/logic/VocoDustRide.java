@@ -15,7 +15,6 @@ import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import space.anatomyuniverse.musavacca.block.custom.VocoTableBlock;
 import space.anatomyuniverse.musavacca.block.custom.logic.VocoReceptorLogic.ReceptorPosition;
 import space.anatomyuniverse.musavacca.teleport.HexTeleportResolver;
 
@@ -98,13 +97,7 @@ public final class VocoDustRide extends Display.BlockDisplay {
     private Vec3 nodePosition(VocoDustRoute.Node node) {
         BlockPos pos = node.pos();
         if (!node.isReceptor()) return Vec3.atBottomCenterOf(pos);
-        double x = 0.5D;
-        double z = 0.5D;
-        if (world.getBlockState(pos).getBlock() instanceof VocoTableBlock) {
-            x = VocoDustRoute.dx(node.receptor()) > 0 ? 0.8125D : 0.1875D;
-            z = VocoDustRoute.dz(node.receptor()) > 0 ? 0.8125D : 0.1875D;
-        }
-        return new Vec3(pos.getX() + x, pos.getY() + 0.875D - TRAIL_EYE_HEIGHT, pos.getZ() + z);
+        return VocoReceptorLogic.receptorCenter(world, pos, node.receptor()).subtract(0.0D, TRAIL_EYE_HEIGHT, 0.0D);
     }
 
     @Override
@@ -136,7 +129,9 @@ public final class VocoDustRide extends Display.BlockDisplay {
                 || player.isPassenger()
                 || player.isSleeping()
                 || !player.isAlive()) return;
-        var source = new VocoDustRoute.Node(pos, receptor);
+        pos = VocoReceptorLogic.ownerPos(level, pos);
+        ReceptorPosition singleton = VocoReceptorLogic.singletonReceptor(level.getBlockState(pos));
+        var source = new VocoDustRoute.Node(pos, singleton == null ? receptor : singleton);
         if (VocoDustRoute.neighbors(level, source).isEmpty()) return;
         var controls = VocoDustInputs.install(player);
         if (controls == null) return;

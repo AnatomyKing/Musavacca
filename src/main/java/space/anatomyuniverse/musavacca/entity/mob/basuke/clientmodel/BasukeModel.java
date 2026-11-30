@@ -26,7 +26,7 @@ import net.minecraft.client.renderer.entity.state.AllayRenderState;
 *///?} else {
 import net.minecraft.resources.ResourceLocation;
 //?}
-//? if >=1.21.9 {
+//? if >=1.21.9 <26.1 {
 /*import net.minecraft.client.renderer.entity.state.EntityRenderState;
 *///?}
 
@@ -36,7 +36,11 @@ public class BasukeModel extends
         //?} else {
         /*HierarchicalModel<Basuke>
         *///?}
+        //? if >=26.1 {
+        /*implements ArmedModel<BasukeModel.State> {
+        *///?} else {
         implements ArmedModel {
+        //?}
     //? if >=1.21.2 {
     public static class State extends AllayRenderState {
         public float headYawRad;
@@ -257,7 +261,9 @@ public class BasukeModel extends
     }
 
     @Override
-    //? if >=1.21.9 {
+    //? if >=26.1 {
+    /*public void translateToHand(State state, HumanoidArm arm, PoseStack poseStack) {
+    *///?} else if >=1.21.9 {
     /*public void translateToHand(EntityRenderState state, HumanoidArm arm, PoseStack poseStack) {
     *///?} else {
     public void translateToHand(HumanoidArm arm, PoseStack poseStack) {

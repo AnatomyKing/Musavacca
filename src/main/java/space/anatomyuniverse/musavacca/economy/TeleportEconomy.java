@@ -1,6 +1,5 @@
 package space.anatomyuniverse.musavacca.economy;
 
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import space.anatomyuniverse.musavacca.bar.balance.BalanceApi;
@@ -8,19 +7,25 @@ import space.anatomyuniverse.musavacca.bar.balance.BalanceApi;
 import java.util.function.BooleanSupplier;
 
 public final class TeleportEconomy {
+    public enum Result { SUCCESS, FAILED, INSUFFICIENT_BALANCE }
+
     private TeleportEconomy() {}
 
     public static boolean tryTeleport(ServerPlayer player, int cost, BooleanSupplier teleport) {
-        if (player == null || teleport == null) return false;
+        return tryTeleportResult(player, cost, teleport) == Result.SUCCESS;
+    }
+
+    public static Result tryTeleportResult(ServerPlayer player, int cost, BooleanSupplier teleport) {
+        if (player == null || teleport == null) return Result.FAILED;
         int safeCost = Math.max(0, cost);
         if (safeCost > 0 && !BalanceApi.deductBalance(player, safeCost)) {
-            showNeedsBalanceMessage(player, safeCost);
-            return false;
+            BalanceApi.warnInsufficient(player, safeCost);
+            return Result.INSUFFICIENT_BALANCE;
         }
         boolean success = false;
         try {
             success = teleport.getAsBoolean();
-            return success;
+            return success ? Result.SUCCESS : Result.FAILED;
         } finally {
             if (!success && safeCost > 0) BalanceApi.addBalance(player, safeCost);
         }
@@ -30,7 +35,7 @@ public final class TeleportEconomy {
         if (player == null) return false;
         int safeCost = Math.max(0, cost);
         if (safeCost == 0 || BalanceApi.hasBalance(player, safeCost)) return true;
-        showNeedsBalanceMessage(player, safeCost);
+        BalanceApi.warnInsufficient(player, safeCost);
         return false;
     }
 
@@ -38,15 +43,7 @@ public final class TeleportEconomy {
         int safeCost = Math.max(0, cost);
         if (safeCost == 0 || !(entity instanceof ServerPlayer player)) return true;
         if (BalanceApi.deductBalance(player, safeCost)) return true;
-        showNeedsBalanceMessage(player, safeCost);
+        BalanceApi.warnInsufficient(player, safeCost);
         return false;
-    }
-
-    private static void showNeedsBalanceMessage(ServerPlayer player, int cost) {
-        //? if >=26.1 {
-        /*player.sendOverlayMessage(Component.literal("You need " + cost + " balance to teleport."));
-        *///?} else {
-        player.displayClientMessage(Component.literal("You need " + cost + " balance to teleport."), true);
-        //?}
     }
 }

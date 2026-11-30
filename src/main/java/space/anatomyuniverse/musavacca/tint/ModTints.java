@@ -94,8 +94,6 @@ public final class ModTints {
     }
 
     public static void registerItemColorHandlers(RegisterColorHandlersEvent.Item event) {
-        event.register((stack, index) -> index < 0 ? -1 : 0xFF000000 | index,
-                space.anatomyuniverse.musavacca.block.ModBlocks.IMBUED_BLOCK.get().asItem());
         for (var binding : NewgenItemCatalog.tintBindings()) {
             event.register(binding::color, binding.item().asItem());
         }

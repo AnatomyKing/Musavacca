@@ -125,8 +125,13 @@ public final class BalanceApi {
         syncPlayer(player, store.getBalance(player.getUUID()));
     }
 
+    public static void warnInsufficient(ServerPlayer player, int requiredAmount) {
+        if (player == null || requiredAmount <= 0) return;
+        PacketDistributor.sendToPlayer(player, new BalanceWarningPayload(requiredAmount));
+    }
+
     private static void syncIfOnline(MinecraftServer server, UUID playerUuid, int balance) {
-        ServerPlayer player = getOnlinePlayer(server, playerUuid);
+        ServerPlayer player = server.getPlayerList().getPlayer(playerUuid);
         if (player != null) {
             syncPlayer(player, balance);
         }
@@ -153,11 +158,6 @@ public final class BalanceApi {
         } catch (CommandSyntaxException ignored) {
             return null;
         }
-    }
-
-    private static ServerPlayer getOnlinePlayer(MinecraftServer server, UUID playerUuid) {
-        if (server == null || playerUuid == null) return null;
-        return server.getPlayerList().getPlayer(playerUuid);
     }
 
     private static MinecraftServer getServer(ServerPlayer player) {

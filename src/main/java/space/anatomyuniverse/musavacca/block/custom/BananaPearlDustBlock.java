@@ -17,6 +17,7 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.block.state.properties.RedstoneSide;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import space.anatomyuniverse.musavacca.block.custom.logic.VocoReceptorLogic;
 
 import static net.minecraft.world.level.block.state.properties.BlockStateProperties.EAST_REDSTONE;
 import static net.minecraft.world.level.block.state.properties.BlockStateProperties.NORTH_REDSTONE;
@@ -122,7 +123,8 @@ public final class BananaPearlDustBlock extends Block {
     public static BlockPos connected(LevelReader level, BlockPos pos, Direction direction) {
         BlockPos adjacent = pos.relative(direction);
         BlockState state = level.getBlockState(adjacent);
-        if (state.getBlock() instanceof BananaPearlDustBlock || state.getBlock() instanceof VocoPostBlock) return adjacent;
+        if (state.getBlock() instanceof BananaPearlDustBlock) return adjacent;
+        if (VocoReceptorLogic.singletonReceptor(state) != null) return VocoReceptorLogic.ownerPos(level, adjacent);
         BlockPos above = pos.above();
         if (canSupportDust(level, adjacent, state) && !level.getBlockState(above).isRedstoneConductor(level, above)) {
             BlockPos higher = adjacent.above();

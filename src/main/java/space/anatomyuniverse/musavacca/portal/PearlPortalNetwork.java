@@ -43,6 +43,41 @@ public final class PearlPortalNetwork {
             return;
         }
         UUID portalId = portalBlockEntity.getPortalId();
+        HexTeleportDirectory directory = HexTeleportDirectory.get(serverLevel.getServer());
+        HexTeleportDirectory.Endpoint endpoint = directory.getEndpoint(portalId).orElse(null);
+        boolean missing = endpoint == null;
+        PearlPortalFrame.Shape shape = portalBlockEntity.getPortalShape();
+        if (missing && (!portalBlockEntity.isOriginBlock() || !hasCompleteFrame(serverLevel, shape))) {
+            portalBlockEntity.setGlyph(-1);
+            unregisterPortalBlock(portalBlockEntity);
+            return;
+        }
+        if (portalBlockEntity.isOriginBlock()) {
+            HexTeleportDirectory.Result result = directory.registerPortalEndpoint(
+                    portalId,
+                    portalBlockEntity.getHexColor(),
+                    //? if >=1.21.11 {
+                    /*serverLevel.dimension().identifier(),
+                    *///?} else {
+                    serverLevel.dimension().location(),
+                    //?}
+                    shape);
+            if (!result.success()) {
+                portalBlockEntity.setGlyph(-1);
+                unregisterPortalBlock(portalBlockEntity);
+                return;
+            }
+            endpoint = directory.getEndpoint(portalId).orElseThrow();
+        }
+        if (endpoint.kind() != HexTeleportDirectory.Kind.PEARL_PORTAL
+                || endpoint.hexColor() != HexTeleportDirectory.normalizeHex(portalBlockEntity.getHexColor())
+                || !endpoint.ownerPos().equals(shape.minCorner())) {
+            portalBlockEntity.setGlyph(-1);
+            unregisterPortalBlock(portalBlockEntity);
+            return;
+        }
+        portalBlockEntity.setGlyph(endpoint.glyph());
+        if (missing) syncLoadedGlyph(serverLevel, portalId, shape, endpoint.glyph());
         BlockKey key = blockKey(serverLevel, portalBlockEntity.getBlockPos());
         UUID oldPortalId = PORTAL_ID_BY_BLOCK.put(key, portalId);
         if (oldPortalId != null && !oldPortalId.equals(portalId)) {
@@ -50,22 +85,20 @@ public final class PearlPortalNetwork {
         }
         LOADED_BLOCKS_BY_PORTAL_ID.computeIfAbsent(portalId, ignored -> new HashSet<>()).add(key);
         PORTALS_BY_ID.put(portalId, new Portal(portalId, serverLevel, portalBlockEntity.getPortalShape(), portalBlockEntity.getHexColor()));
-        if (portalBlockEntity.isOriginBlock()) {
-            HexTeleportDirectory.get(serverLevel.getServer())
-                    //? if >=1.21.11 {
-                    /*.registerPortalEndpoint(
-                            portalId,
-                            portalBlockEntity.getHexColor(),
-                            serverLevel.dimension().identifier(),
-                            portalBlockEntity.getPortalShape());
-                    *///?} else {
-                    .registerPortalEndpoint(
-                            portalId,
-                            portalBlockEntity.getHexColor(),
-                            serverLevel.dimension().location(),
-                            portalBlockEntity.getPortalShape());
-                    //?}
-        }
+    }
+
+    private static boolean hasCompleteFrame(ServerLevel level, PearlPortalFrame.Shape shape) {
+        return PearlPortalFrame.findExistingShape(level, shape.minCorner(), shape.axis())
+                .filter(found -> found.minCorner().equals(shape.minCorner()) && found.width() == shape.width() && found.height() == shape.height())
+                .isPresent();
+    }
+
+    private static void syncLoadedGlyph(ServerLevel level, UUID portalId, PearlPortalFrame.Shape shape, int glyph) {
+        shape.forEachInteriorBlock(pos -> {
+            if (!level.getChunkSource().hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) return;
+            if (level.getBlockEntity(pos) instanceof PearlPortalBlockEntity tile && tile.isValidPortalTile()
+                    && portalId.equals(tile.getPortalId())) tile.setGlyph(glyph);
+        });
     }
 
     public static void unregisterPortalBlock(PearlPortalBlockEntity portalBlockEntity) {

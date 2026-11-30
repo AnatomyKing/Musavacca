@@ -40,17 +40,69 @@ public final class BalanceHud {
     //?}
         Minecraft minecraft = Minecraft.getInstance();
         Player player = minecraft.player;
-        if (!shouldRender(minecraft, player)) return;
+        int required = ClientBalanceData.getWarningAmount();
+        if (required > 0) {
+            if (!canWarn(minecraft, player) || hasScreen(minecraft)) return;
+            draw(graphics, minecraft, player, required, ClientBalanceData.getWarningAlpha());
+        } else if (shouldRender(minecraft, player)) draw(graphics, minecraft, player, ClientBalanceData.getBalance(), 255);
+    }
+
+    //? if >=26.1 {
+    /*public static void renderWarning(GuiGraphicsExtractor graphics) {
+    *///?} else {
+    public static void renderWarning(GuiGraphics graphics) {
+    //?}
+        Minecraft minecraft = Minecraft.getInstance();
+        Player player = minecraft.player;
+        int required = ClientBalanceData.getWarningAmount();
+        int alpha = ClientBalanceData.getWarningAlpha();
+        if (required <= 0 || alpha < 4 || !canWarn(minecraft, player)) return;
+        //? if >=1.21.6 {
+        graphics.nextStratum();
+        //?} else {
+        /*graphics.pose().pushPose();
+        graphics.pose().translate(0, 0, 400);
+        *///?}
+        draw(graphics, minecraft, player, required, alpha);
+        //? if <1.21.6 {
+        /*graphics.flush();
+        graphics.pose().popPose();
+        *///?}
+    }
+
+    //? if >=26.1 {
+    /*private static void draw(GuiGraphicsExtractor graphics, Minecraft minecraft, Player player, int amount, int alpha) {
+    *///?} else {
+    private static void draw(GuiGraphics graphics, Minecraft minecraft, Player player, int amount, int alpha) {
+    //?}
+        if (alpha < 4) return;
         Font font = minecraft.font;
-        String text = Integer.toString(ClientBalanceData.getBalance());
+        String text = Integer.toString(amount);
         int textWidth = font.width(text);
         int totalWidth = textWidth + 1 + 9;
         int right = graphics.guiWidth() / 2 + 91;
         int y = getY(graphics, player);
         int textX = right - totalWidth;
         int iconX = textX + textWidth + 1;
-        drawOutlinedString(graphics, font, text, textX, y + 1);
-        drawSpriteLayers(graphics, PEARL_ICON_LAYERS, iconX, y);
+        drawOutlinedString(graphics, font, text, textX, y + 1, alpha);
+        drawSpriteLayers(graphics, PEARL_ICON_LAYERS, iconX, y, alpha);
+    }
+
+    private static boolean hasScreen(Minecraft minecraft) {
+        //? if >=26.2 {
+        /*return minecraft.gui.screen() != null;
+        *///?} else {
+        return minecraft.screen != null;
+        //?}
+    }
+
+    private static boolean canWarn(Minecraft minecraft, Player player) {
+        //? if >=26.2 {
+        /*return !minecraft.gui.hud.isHidden()
+        *///?} else {
+        return !minecraft.options.hideGui
+        //?}
+                && player != null && minecraft.level != null;
     }
 
     private static boolean shouldRender(Minecraft minecraft, Player player) {
@@ -86,47 +138,49 @@ public final class BalanceHud {
     }
 
     //? if >=26.1 {
-    /*private static void drawSpriteLayers(GuiGraphicsExtractor graphics, Identifier[] sprites, int x, int y) {
+    /*private static void drawSpriteLayers(GuiGraphicsExtractor graphics, Identifier[] sprites, int x, int y, int alpha) {
     *///?} else if >=1.21.11 <26.1 {
-    /*private static void drawSpriteLayers(GuiGraphics graphics, Identifier[] sprites, int x, int y) {
+    /*private static void drawSpriteLayers(GuiGraphics graphics, Identifier[] sprites, int x, int y, int alpha) {
     *///?} else {
-    private static void drawSpriteLayers(GuiGraphics graphics, ResourceLocation[] sprites, int x, int y) {
+    private static void drawSpriteLayers(GuiGraphics graphics, ResourceLocation[] sprites, int x, int y, int alpha) {
     //?}
         for (var sprite : sprites) {
-            drawSprite(graphics, sprite, x, y);
+            drawSprite(graphics, sprite, x, y, alpha);
         }
     }
 
     //? if >=26.1 {
-    /*private static void drawSprite(GuiGraphicsExtractor graphics, Identifier sprite, int x, int y) {
+    /*private static void drawSprite(GuiGraphicsExtractor graphics, Identifier sprite, int x, int y, int alpha) {
     *///?} else if >=1.21.11 <26.1 {
-    /*private static void drawSprite(GuiGraphics graphics, Identifier sprite, int x, int y) {
+    /*private static void drawSprite(GuiGraphics graphics, Identifier sprite, int x, int y, int alpha) {
     *///?} else {
-    private static void drawSprite(GuiGraphics graphics, ResourceLocation sprite, int x, int y) {
+    private static void drawSprite(GuiGraphics graphics, ResourceLocation sprite, int x, int y, int alpha) {
     //?}
         //? if >=1.21.6 {
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, 9, 9);
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, 9, 9, alpha << 24 | 0xFFFFFF);
         //?} else if >=1.21.2 <1.21.6 {
-        /*graphics.blitSprite(RenderType::guiTextured, sprite, x, y, 9, 9);
+        /*graphics.blitSprite(RenderType::guiTextured, sprite, x, y, 9, 9, alpha << 24 | 0xFFFFFF);
         *///?} else {
-        /*graphics.blitSprite(sprite, x, y, 9, 9);
+        /*graphics.setColor(1, 1, 1, alpha / 255.0F);
+        graphics.blitSprite(sprite, x, y, 9, 9);
+        graphics.setColor(1, 1, 1, 1);
         *///?}
     }
 
     //? if >=26.1 {
-    /*private static void drawOutlinedString(GuiGraphicsExtractor graphics, Font font, String text, int x, int y) {
-        graphics.text(font, text, x + 1, y, 0xFF000000, false);
-        graphics.text(font, text, x - 1, y, 0xFF000000, false);
-        graphics.text(font, text, x, y + 1, 0xFF000000, false);
-        graphics.text(font, text, x, y - 1, 0xFF000000, false);
-        graphics.text(font, text, x, y, 0xFFD5C349, false);
+    /*private static void drawOutlinedString(GuiGraphicsExtractor graphics, Font font, String text, int x, int y, int alpha) {
+        graphics.text(font, text, x + 1, y, alpha << 24, false);
+        graphics.text(font, text, x - 1, y, alpha << 24, false);
+        graphics.text(font, text, x, y + 1, alpha << 24, false);
+        graphics.text(font, text, x, y - 1, alpha << 24, false);
+        graphics.text(font, text, x, y, alpha << 24 | 0xD5C349, false);
     *///?} else {
-    private static void drawOutlinedString(GuiGraphics graphics, Font font, String text, int x, int y) {
-        graphics.drawString(font, text, x + 1, y, 0xFF000000, false);
-        graphics.drawString(font, text, x - 1, y, 0xFF000000, false);
-        graphics.drawString(font, text, x, y + 1, 0xFF000000, false);
-        graphics.drawString(font, text, x, y - 1, 0xFF000000, false);
-        graphics.drawString(font, text, x, y, 0xFFD5C349, false);
+    private static void drawOutlinedString(GuiGraphics graphics, Font font, String text, int x, int y, int alpha) {
+        graphics.drawString(font, text, x + 1, y, alpha << 24, false);
+        graphics.drawString(font, text, x - 1, y, alpha << 24, false);
+        graphics.drawString(font, text, x, y + 1, alpha << 24, false);
+        graphics.drawString(font, text, x, y - 1, alpha << 24, false);
+        graphics.drawString(font, text, x, y, alpha << 24 | 0xD5C349, false);
     //?}
     }
 

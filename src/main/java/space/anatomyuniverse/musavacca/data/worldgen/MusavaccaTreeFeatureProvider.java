@@ -165,7 +165,10 @@ public final class MusavaccaTreeFeatureProvider implements DataProvider {
             outputBlock.add("state", blockStateToJson(stateTag));
             outputBlockList.add(outputBlock);
         }
-        outputBlockList.sort(Comparator.comparing(MusavaccaTreeFeatureProvider::sortKey));
+        outputBlockList.sort(Comparator
+                .comparingInt((JsonObject block) -> block.getAsJsonArray("offset").get(1).getAsInt())
+                .thenComparingInt(block -> block.getAsJsonArray("offset").get(0).getAsInt())
+                .thenComparingInt(block -> block.getAsJsonArray("offset").get(2).getAsInt()));
         JsonArray outputBlocks = new JsonArray();
         for (JsonObject outputBlock : outputBlockList) {
             outputBlocks.add(outputBlock);
@@ -189,14 +192,6 @@ public final class MusavaccaTreeFeatureProvider implements DataProvider {
             json.add("Properties", properties);
         }
         return json;
-    }
-
-    private static String sortKey(JsonObject element) {
-        JsonArray offset = element.getAsJsonArray("offset");
-        int x = offset.get(0).getAsInt();
-        int y = offset.get(1).getAsInt();
-        int z = offset.get(2).getAsInt();
-        return String.format("%04d_%04d_%04d", y + 2048, x + 2048, z + 2048);
     }
 
     private static ListTag getRequiredList(CompoundTag tag, String key) throws IOException {

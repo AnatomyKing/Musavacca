@@ -8,6 +8,7 @@ import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import space.anatomyuniverse.musavacca.MusaCore;
 import space.anatomyuniverse.musavacca.particle.utils.HexColorParticleType;
+import space.anatomyuniverse.musavacca.teleport.PearlGlyph;
 
 public final class ModParticleTypes {
     private ModParticleTypes() {}
@@ -22,6 +23,23 @@ public final class ModParticleTypes {
             PARTICLE_TYPES.register("hex_spore_blossom_air", () -> new HexColorParticleType(false));
     public static final DeferredHolder<ParticleType<?>, SimpleParticleType> PEARL_G =
             PARTICLE_TYPES.register("pearl_g", () -> new SimpleParticleType(false));
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> PEARL_2 =
+            PARTICLE_TYPES.register("pearl_2", () -> new SimpleParticleType(false));
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> PEARL_H =
+            PARTICLE_TYPES.register("pearl_h", () -> new SimpleParticleType(false));
+    public static final DeferredHolder<ParticleType<?>, SimpleParticleType> PEARL_C =
+            PARTICLE_TYPES.register("pearl_c", () -> new SimpleParticleType(false));
+
+    public static SimpleParticleType glyph(int id) {
+        PearlGlyph glyph = PearlGlyph.byId(id);
+        if (glyph == null) return null;
+        return switch (glyph) {
+            case G -> PEARL_G.get();
+            case TWO -> PEARL_2.get();
+            case H -> PEARL_H.get();
+            case C -> PEARL_C.get();
+        };
+    }
 
     public static void register(IEventBus modBus) {
         PARTICLE_TYPES.register(modBus);

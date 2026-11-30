@@ -105,10 +105,10 @@ public final class PearlCampfireBlock extends PearlFlameBlock.Waterlogged {
     *///?}
 
     @Override
-    //? if >=1.21.9 {
+    //? if >=1.21.10 {
     /*protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity, InsideBlockEffectApplier effects, boolean intersects) {
         originalState(state, level, pos).entityInside(level, pos, entity, effects, intersects);
-    *///?} else if >=1.21.5 <1.21.9 {
+    *///?} else if >=1.21.5 <1.21.10 {
     protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity, InsideBlockEffectApplier effects) {
         originalState(state, level, pos).entityInside(level, pos, entity, effects);
     //?} else {

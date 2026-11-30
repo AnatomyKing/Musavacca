@@ -2,17 +2,14 @@ package space.anatomyuniverse.musavacca.basuke.craft;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import space.anatomyuniverse.musavacca.basuke.craft.VocoTableCraftingRecipes.Recipe;
+import space.anatomyuniverse.musavacca.basuke.eating.VocoTableEatingLogic;
 import space.anatomyuniverse.musavacca.block.custom.VocoTableBlock;
-import space.anatomyuniverse.musavacca.block.custom.logic.GlinsterLogic;
 import space.anatomyuniverse.musavacca.block.entity.custom.VocoTableBlockEntity;
 import space.anatomyuniverse.musavacca.entity.mob.basuke.Basuke;
 
@@ -58,30 +55,7 @@ public final class VocoTableCrafting {
         tableBe.setDisplayedItem(resultStack, count);
         edibleStack.shrink(1);
         basuke.setItemInHand(InteractionHand.MAIN_HAND, edibleStack.isEmpty() ? ItemStack.EMPTY : edibleStack);
-        GlinsterLogic.burst(level, tablePos);
-        playCraftingSounds(level, tablePos);
+        VocoTableEatingLogic.playCompletionEffects(level, tablePos);
         return true;
-    }
-
-    private static void playCraftingSounds(@NotNull ServerLevel level, @NotNull BlockPos tablePos) {
-        Vec3 itemDisplayCenter = new Vec3(tablePos.getX() + 0.5D, tablePos.getY() + 1.20D, tablePos.getZ() + 0.5D);
-        level.playSound(
-                null,
-                itemDisplayCenter.x,
-                itemDisplayCenter.y,
-                itemDisplayCenter.z,
-                SoundEvents.ENCHANTMENT_TABLE_USE,
-                SoundSource.BLOCKS,
-                0.85F,
-                1.35F);
-        level.playSound(
-                null,
-                itemDisplayCenter.x,
-                itemDisplayCenter.y,
-                itemDisplayCenter.z,
-                SoundEvents.AMETHYST_BLOCK_CHIME,
-                SoundSource.BLOCKS,
-                0.65F,
-                1.65F);
     }
 }

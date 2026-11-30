@@ -9,8 +9,12 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import space.anatomyuniverse.musavacca.block.custom.MusavaccaPortalDoorBlock;
+import space.anatomyuniverse.musavacca.block.custom.MusavaccaPortalTrapdoorBlock;
 import space.anatomyuniverse.musavacca.block.custom.VocoPostBlock;
 import space.anatomyuniverse.musavacca.block.custom.logic.VocoReceptorLogic.ReceptorPosition;
+import space.anatomyuniverse.musavacca.block.entity.custom.MusavaccaPortalDoorBlockEntity;
+import space.anatomyuniverse.musavacca.block.entity.custom.MusavaccaPortalTrapdoorBlockEntity;
 import space.anatomyuniverse.musavacca.block.entity.custom.VocoPostBlockEntity;
 import space.anatomyuniverse.musavacca.block.entity.custom.VocoTableBlockEntity;
 import space.anatomyuniverse.musavacca.teleport.HexTeleportAddressNetwork;
@@ -81,6 +85,7 @@ public final class VocoTeleportLogic {
     }
 
     public static String ownerKey(Level level, BlockPos pos, ReceptorPosition receptor) {
+        pos = VocoReceptorLogic.ownerPos(level, pos);
         BlockEntity be = level.getBlockEntity(pos);
         if (be instanceof VocoTableBlockEntity table) {
             return HexTeleportDirectory.vocoTableReceptorCornerOwnerKey(table.getDeviceId(), receptor);
@@ -88,10 +93,17 @@ public final class VocoTeleportLogic {
         if (be instanceof VocoPostBlockEntity post) {
             return HexTeleportDirectory.vocoPostReceptorCornerOwnerKey(post.getDeviceId());
         }
+        if (be instanceof MusavaccaPortalDoorBlockEntity door) {
+            return HexTeleportDirectory.doorOwnerKey(door.getDeviceId());
+        }
+        if (be instanceof MusavaccaPortalTrapdoorBlockEntity trapdoor) {
+            return HexTeleportDirectory.trapdoorOwnerKey(trapdoor.getDeviceId());
+        }
         return "";
     }
 
     public static EndpointTarget getEndpointTarget(Level level, BlockPos pos, ReceptorPosition receptor) {
+        pos = VocoReceptorLogic.ownerPos(level, pos);
         BlockEntity be = level.getBlockEntity(pos);
         if (be instanceof VocoTableBlockEntity tableBe) {
             if (tableBe.isCustomTargetEnabled(receptor)) {
@@ -112,6 +124,13 @@ public final class VocoTeleportLogic {
             }
             return defaultEndpointTarget(pos, postReceptor);
         }
+        VocoReceptorTarget target = VocoReceptorTarget.of(be);
+        if (target != null) {
+            ReceptorPosition actual = ReceptorPosition.NORTH_EAST;
+            EndpointTarget fallback = new EndpointTarget(getDefaultTeleportPosition(level, pos, actual),
+                    VocoReceptorLogic.receptorFacing(level, pos, actual), null);
+            return target.resolve(level, fallback);
+        }
         return defaultEndpointTarget(pos, receptor);
     }
 
@@ -130,6 +149,17 @@ public final class VocoTeleportLogic {
             case SOUTH_EAST -> new Vec3(pos.getX() + 1.0D + 0.35D, pos.getY(), pos.getZ() + 1.0D + 0.35D);
             case SOUTH_WEST -> new Vec3(pos.getX() - 0.35D, pos.getY(), pos.getZ() + 1.0D + 0.35D);
         };
+    }
+
+    public static Vec3 getDefaultTeleportPosition(Level level, BlockPos pos, ReceptorPosition receptor) {
+        pos = VocoReceptorLogic.ownerPos(level, pos);
+        BlockState state = level.getBlockState(pos);
+        if (state.getBlock() instanceof MusavaccaPortalDoorBlock || state.getBlock() instanceof MusavaccaPortalTrapdoorBlock) {
+            Vec3 center = VocoReceptorLogic.receptorCenter(level, pos, ReceptorPosition.NORTH_EAST);
+            double yaw = Math.toRadians(VocoReceptorLogic.receptorFacing(level, pos, ReceptorPosition.NORTH_EAST).yawDegrees());
+            return new Vec3(center.x - Math.sin(yaw) * 0.5375D, pos.getY(), center.z + Math.cos(yaw) * 0.5375D);
+        }
+        return getDefaultTeleportPosition(pos, actualReceptor(level, pos, receptor));
     }
 
     private static ReceptorPosition actualReceptor(Level level, BlockPos pos, ReceptorPosition fallback) {

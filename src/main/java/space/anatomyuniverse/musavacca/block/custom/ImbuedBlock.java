@@ -133,7 +133,7 @@ public final class ImbuedBlock extends Block implements PearlCopycatBlock {
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return ModBlockEntities.IMBUED_BLOCK_ENTITY.get().create(pos, state);
     }
-    @Override protected RenderShape getRenderShape(BlockState state) { return RenderShape.MODEL; }
+    @Override protected RenderShape getRenderShape(BlockState state) { return RenderShape.INVISIBLE; }
 
     @Override
     public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {

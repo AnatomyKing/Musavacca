@@ -6,7 +6,8 @@ import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import org.joml.Quaternionf;
-import space.anatomyuniverse.musavacca.tint.SpriteTintLayers;
+import space.anatomyuniverse.musavacca.tint.TintSpriteSources;
+import space.anatomyuniverse.musavacca.tint.SpriteTint;
 
 import java.util.Optional;
 
@@ -32,7 +33,7 @@ public final class TintedParticle extends SingleQuadParticle {
     private final ParticleTint tint;
     private TextureAtlasSprite paletteSprite;
     private boolean tintFrame;
-    private SpriteTintLayers.Tones tones;
+    private SpriteTint.Tones tones;
     private TextureAtlasSprite[] layers;
     private int[] colors;
     private boolean rendering;
@@ -57,17 +58,16 @@ public final class TintedParticle extends SingleQuadParticle {
     private void updatePalette() {
         if (paletteSprite == sprite) return;
         paletteSprite = sprite;
-        tintFrame = sprite != null && tint.matchesSprite(sprite);
-        var data = tintFrame ? SpriteTintLayers.layers(sprite, tint.settings().dynamic()) : null;
-        layers = data == null ? null : data.sprites();
+        var data = sprite == null ? null : TintSpriteSources.maskData(sprite, tint.settings().dynamic());
+        layers = data == null ? null : data.masks();
         if (layers == null) {
             tones = null;
             colors = null;
         } else if (tones != data.tones()) {
             tones = data.tones();
-            colors = SpriteTintLayers.palette(tint.color(), tint.settings(), tones);
-            if (colors == null || colors.length != layers.length) tintFrame = false;
+            colors = SpriteTint.palette(tint.color(), tint.settings(), tones);
         }
+        tintFrame = layers != null && colors != null && colors.length == layers.length;
     }
 
     @Override

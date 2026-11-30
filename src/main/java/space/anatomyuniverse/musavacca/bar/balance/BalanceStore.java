@@ -177,17 +177,11 @@ public final class BalanceStore extends SavedData {
         return playerName == null ? "" : playerName.trim().toLowerCase(Locale.ROOT);
     }
 
-    private static UUID parseUuidOrNull(String rawUuid) {
-        try {
-            return UUID.fromString(rawUuid);
-        } catch (IllegalArgumentException exception) {
-            return null;
-        }
-    }
-
     private static DataResult<UUID> readUuid(String rawUuid) {
-        UUID playerUuid = parseUuidOrNull(rawUuid);
-        if (playerUuid != null) return DataResult.success(playerUuid);
-        return DataResult.error(() -> "Invalid balance UUID: " + rawUuid);
+        try {
+            return DataResult.success(UUID.fromString(rawUuid));
+        } catch (IllegalArgumentException exception) {
+            return DataResult.error(() -> "Invalid balance UUID: " + rawUuid);
+        }
     }
 }

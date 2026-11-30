@@ -6,7 +6,6 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Pose;
@@ -210,14 +209,6 @@ public final class VocoCameraClient {
         float yaw = Mth.wrapDegrees(minecraft.player.getYRot());
         float pitch = Mth.clamp(minecraft.player.getXRot(), -90.0F, 90.0F);
         minecraft.player.connection.send(new VocoCameraSelectionPayload(session.pos(), session.receptorId(), yaw, pitch, resetToDefault));
-        Component message =
-                Component.literal(
-                        resetToDefault ? "Voco receptor restored to its default arrival." : "Voco arrival position and view saved.");
-        //? if >=26.1 {
-        /*minecraft.player.sendOverlayMessage(message);
-        *///?} else {
-        minecraft.player.displayClientMessage(message, true);
-        //?}
         finish();
     }
 

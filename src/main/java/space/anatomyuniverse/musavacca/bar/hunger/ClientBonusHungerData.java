@@ -17,6 +17,10 @@ public final class ClientBonusHungerData {
         active = newActive;
     }
 
+    public static void reset() {
+        set(BonusHungerData.MAX_FOOD, BonusHungerData.MAX_FOOD, false);
+    }
+
     public static int getFood() {
         return Math.min(food, getCapacity());
     }

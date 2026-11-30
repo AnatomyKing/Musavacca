@@ -1,8 +1,10 @@
 package space.anatomyuniverse.musavacca.block.custom;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.util.RandomSource;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
@@ -12,7 +14,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.Portal;
@@ -31,12 +32,17 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
+import space.anatomyuniverse.musavacca.MusaMessages;
 import space.anatomyuniverse.musavacca.block.custom.logic.InteractionResultCompat;
 import space.anatomyuniverse.musavacca.block.custom.logic.MusavaccaPortalTrapdoorHitboxes;
 import space.anatomyuniverse.musavacca.block.custom.logic.PearlSlotIgnition;
+import space.anatomyuniverse.musavacca.block.custom.logic.VocoDustRide;
+import space.anatomyuniverse.musavacca.block.custom.logic.VocoReceptorLogic;
+import space.anatomyuniverse.musavacca.block.custom.logic.VocoReceptorLogic.ReceptorPosition;
 import space.anatomyuniverse.musavacca.block.entity.custom.MusavaccaPortalTrapdoorBlockEntity;
 import space.anatomyuniverse.musavacca.item.ModItems;
 import space.anatomyuniverse.musavacca.particle.ModParticleTypes;
+import space.anatomyuniverse.musavacca.teleport.HexTeleportDirectory;
 import space.anatomyuniverse.musavacca.trapdoor.MusavaccaTrapdoorTeleport;
 import space.anatomyuniverse.musavacca.trapdoor.MusavaccaTrapdoorTeleportNetwork;
 import space.anatomyuniverse.musavacca.trapdoor.MusavaccaTrapdoorTeleportTransform;
@@ -58,8 +64,6 @@ public final class MusavaccaPortalTrapdoorBlock extends TrapDoorBlock implements
     public static final BooleanProperty PORTAL = BooleanProperty.create("portal");
     private static final int UPDATE_FLAGS = Block.UPDATE_ALL | Block.UPDATE_IMMEDIATE;
     private static final double PORTAL_TRIGGER_EPSILON = 1.0D / 1024.0D;
-    private static final PearlSlotIgnition.Slot PEARL_SLOT =
-            PearlSlotIgnition.Slot.of(LIT, PORTAL, new Vec3(0.5D, 0.5D, 0.5D), new Vec3(0.0D, 0.18D, 0.0D));
 
     public MusavaccaPortalTrapdoorBlock(BlockSetType blockSetType, Properties properties) {
         super(blockSetType, properties);
@@ -74,7 +78,7 @@ public final class MusavaccaPortalTrapdoorBlock extends TrapDoorBlock implements
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        VoxelShape trapdoorShape = super.getShape(state, level, pos, context);
+        VoxelShape trapdoorShape = Shapes.or(super.getShape(state, level, pos, context), MusavaccaPortalTrapdoorHitboxes.receptorShape(state));
         return MusavaccaPortalTrapdoorHitboxes.hasOpenPortal(state)
                 ? Shapes.or(trapdoorShape, MusavaccaPortalTrapdoorHitboxes.portalPanel(state))
                 : trapdoorShape;
@@ -87,7 +91,16 @@ public final class MusavaccaPortalTrapdoorBlock extends TrapDoorBlock implements
 
     @Override
     public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
-        if (!MusavaccaPortalTrapdoorHitboxes.hasOpenPortal(state) || random.nextFloat() > 0.35F) return;
+        if (!state.getValue(PORTAL) || random.nextFloat() > 0.35F) return;
+        if (!(level.getBlockEntity(pos) instanceof MusavaccaPortalTrapdoorBlockEntity blockEntity)) return;
+        SimpleParticleType particle = ModParticleTypes.glyph(blockEntity.getGlyph());
+        if (particle == null) return;
+        if (!state.getValue(OPEN)) {
+            Vec3 center = VocoReceptorLogic.receptorCenter(level, pos, ReceptorPosition.NORTH_EAST);
+            int side = random.nextBoolean() ? 1 : -1;
+            level.addParticle(particle, center.x, center.y + 0.125D * side, center.z, 0.0D, 0.04D * side, 0.0D);
+            return;
+        }
         AABB panel = MusavaccaPortalTrapdoorHitboxes.portalPanel(state).bounds();
         double x = pos.getX() + panel.minX + random.nextDouble() * panel.getXsize();
         double z = pos.getZ() + panel.minZ + random.nextDouble() * panel.getZsize();
@@ -96,7 +109,7 @@ public final class MusavaccaPortalTrapdoorBlock extends TrapDoorBlock implements
         int side = random.nextInt(2) * 2 - 1;
         double y = pos.getY() + (panel.minY + panel.maxY) * 0.5D + 0.25D * side;
         double dy = random.nextFloat() * 2.0F * side;
-        level.addParticle(ModParticleTypes.PEARL_G.get(), x, y, z, dx, dy, dz);
+        level.addParticle(particle, x, y, z, dx, dy, dz);
     }
 
     //? if >=1.21.2 {
@@ -133,10 +146,10 @@ public final class MusavaccaPortalTrapdoorBlock extends TrapDoorBlock implements
     }
 
     @Override
-    //? if >=1.21.9 {
+    //? if >=1.21.10 {
     /*protected void entityInside(
             BlockState state, Level level, BlockPos pos, Entity entity, InsideBlockEffectApplier effectApplier, boolean intersects) {
-    *///?} else if >=1.21.5 <1.21.9 {
+    *///?} else if >=1.21.5 <1.21.10 {
     protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity, InsideBlockEffectApplier effectApplier) {
     //?} else {
     /*protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
@@ -252,6 +265,29 @@ public final class MusavaccaPortalTrapdoorBlock extends TrapDoorBlock implements
     }
 
     @Override
+    protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
+        if (!MusavaccaPortalTrapdoorHitboxes.isReceptor(state, pos, hit)) return super.useWithoutItem(state, level, pos, player, hit);
+        BlockPos owner = VocoReceptorLogic.ownerPos(level, pos);
+        if (VocoReceptorLogic.tryOpenCameraEditor(level, owner, player, ReceptorPosition.NORTH_EAST)) return InteractionResult.SUCCESS;
+        if (!VocoReceptorLogic.isCompletelyEmptyHanded(player)) return InteractionResult.PASS;
+        BlockState ownerState = level.getBlockState(owner);
+        if (!ownerState.is(this)) return InteractionResult.PASS;
+        if (ownerState.getValue(LIT)) {
+            if (level instanceof ServerLevel server && player instanceof ServerPlayer rider) {
+                VocoDustRide.start(rider, server, owner, ReceptorPosition.NORTH_EAST);
+            }
+            return InteractionResult.SUCCESS;
+        }
+        MusavaccaPortalTrapdoorBlockEntity blockEntity = level.getBlockEntity(owner) instanceof MusavaccaPortalTrapdoorBlockEntity found ? found : null;
+        if (!level.isClientSide() && PearlSlotIgnition.igniteFromBalance(
+                ownerState, level, owner, player, pearlSlot(ownerState),
+                () -> reserveCharge(blockEntity, player), () -> rollbackCharge(level, blockEntity))) {
+            synchronizePearlState(level, owner);
+        }
+        return InteractionResult.SUCCESS;
+    }
+
+    @Override
     //? if >=1.21.2 {
     protected InteractionResult useItemOn(
             ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
@@ -259,6 +295,16 @@ public final class MusavaccaPortalTrapdoorBlock extends TrapDoorBlock implements
     /*protected ItemInteractionResult useItemOn(
             ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
     *///?}
+        if (!MusavaccaPortalTrapdoorHitboxes.isReceptor(state, pos, hit)) {
+            return super.useItemOn(stack, state, level, pos, player, hand, hit);
+        }
+        if (VocoReceptorLogic.tryOpenCameraEditor(level, pos, player, ReceptorPosition.NORTH_EAST)) {
+            //? if >=1.21.2 {
+            return InteractionResult.SUCCESS;
+            //?} else {
+            /*return InteractionResultCompat.forItemUse(InteractionResult.SUCCESS);
+            *///?}
+        }
         if (!isPearlSlotItem(stack)) return super.useItemOn(stack, state, level, pos, player, hand, hit);
         //? if >=1.21.2 {
         return this.handlePearlSlotItem(stack, state, level, pos, player, hand);
@@ -273,11 +319,36 @@ public final class MusavaccaPortalTrapdoorBlock extends TrapDoorBlock implements
 
     private InteractionResult handlePearlSlotItem(
             ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand) {
-        InteractionResult result = PearlSlotIgnition.handleHeldItemUse(stack, state, level, pos, player, hand, PEARL_SLOT);
+        MusavaccaPortalTrapdoorBlockEntity blockEntity = level.getBlockEntity(pos) instanceof MusavaccaPortalTrapdoorBlockEntity found ? found : null;
+        InteractionResult result = PearlSlotIgnition.handleHeldItemUse(
+                stack, state, level, pos, player, hand, pearlSlot(state),
+                () -> reserveCharge(blockEntity, player), () -> rollbackCharge(level, blockEntity));
         if (result == InteractionResult.SUCCESS && !level.isClientSide()) {
             synchronizePearlState(level, pos);
         }
         return result;
+    }
+
+    private static PearlSlotIgnition.Slot pearlSlot(BlockState state) {
+        return PearlSlotIgnition.Slot.of(LIT, PORTAL, MusavaccaPortalTrapdoorHitboxes.receptorCenter(state), new Vec3(0.0D, 0.18D, 0.0D));
+    }
+
+    private static boolean reserveCharge(@Nullable MusavaccaPortalTrapdoorBlockEntity blockEntity, Player player) {
+        if (blockEntity == null) return false;
+        if (!blockEntity.hasHexColor()) return true;
+        HexTeleportDirectory.Result result = MusavaccaTrapdoorTeleportNetwork.tryRegister(blockEntity);
+        if (result.success()) return true;
+        if (result == HexTeleportDirectory.Result.HEX_OCCUPIED) {
+            MusaMessages.hexOccupied(player, blockEntity.getHexColor());
+        }
+        return false;
+    }
+
+    private static void rollbackCharge(Level level, @Nullable MusavaccaPortalTrapdoorBlockEntity blockEntity) {
+        if (level instanceof ServerLevel server && blockEntity != null) {
+            MusavaccaTrapdoorTeleportNetwork.removeTrapdoor(server, blockEntity.getDeviceId());
+            blockEntity.setGlyph(-1);
+        }
     }
 
     public static void synchronizePearlState(Level level, BlockPos pos) {
@@ -292,30 +363,28 @@ public final class MusavaccaPortalTrapdoorBlock extends TrapDoorBlock implements
         }
         boolean wasPortal = state.getValue(PORTAL);
         boolean lit = state.getValue(LIT);
-        boolean litPortal = hasAssignedHexColor(level, pos);
-        boolean portal = lit && litPortal;
-        setVisualState(level, pos, lit, litPortal);
+        MusavaccaPortalTrapdoorBlockEntity blockEntity = level.getBlockEntity(pos) instanceof MusavaccaPortalTrapdoorBlockEntity found ? found : null;
+        boolean portal = blockEntity != null && MusavaccaTrapdoorTeleportNetwork.refresh(blockEntity);
+        boolean litPortal = blockEntity != null && blockEntity.hasHexColor();
+        if (lit && litPortal && !portal && PearlSlotIgnition.unchargeAndRefund(state, level, pos, pearlSlot(state))) {
+            lit = false;
+        }
+        setVisualState(level, pos, lit, litPortal, portal);
         if (playPortalSound) {
             PearlSlotIgnition.playPortalStateChangeSound(level, pos, wasPortal, portal);
         }
-        if (level.getBlockEntity(pos) instanceof MusavaccaPortalTrapdoorBlockEntity trapdoorBe) {
-            MusavaccaTrapdoorTeleportNetwork.refresh(trapdoorBe);
-        }
     }
 
-    private static void setVisualState(Level level, BlockPos pos, boolean lit, boolean litPortal) {
+    private static void setVisualState(Level level, BlockPos pos, boolean lit, boolean litPortal, boolean registered) {
         BlockState state = level.getBlockState(pos);
         if (!(state.getBlock() instanceof MusavaccaPortalTrapdoorBlock)) {
             return;
         }
-        boolean resolvedPortal = lit && litPortal;
+        boolean resolvedPortal = lit && litPortal && registered;
         if (state.getValue(LIT) == lit && state.getValue(LIT_PORTAL) == litPortal && state.getValue(PORTAL) == resolvedPortal) {
             return;
         }
         level.setBlock(pos, state.setValue(LIT, lit).setValue(LIT_PORTAL, litPortal).setValue(PORTAL, resolvedPortal), UPDATE_FLAGS);
     }
 
-    private static boolean hasAssignedHexColor(LevelReader level, BlockPos pos) {
-        return level.getBlockEntity(pos) instanceof MusavaccaPortalTrapdoorBlockEntity trapdoorBe && trapdoorBe.hasHexColor();
-    }
 }

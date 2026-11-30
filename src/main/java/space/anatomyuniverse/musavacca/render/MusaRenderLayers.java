@@ -6,7 +6,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import space.anatomyuniverse.musavacca.block.ModBlocks;
-import space.anatomyuniverse.musavacca.block.entity.renderer.LayeredBlockTint;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -143,7 +142,7 @@ public final class MusaRenderLayers {
     //?}
 
     public static void onModifyBakingResult(ModelEvent.ModifyBakingResult event) {
-        LayeredBlockTint.clearCaches();
+        space.anatomyuniverse.musavacca.tint.SpriteTint.reset();
         ImbuedBlockItemModel.register(event);
         //? if >=1.21.5 {
         var models = event.getBakingResult().blockStateModels();
@@ -152,8 +151,8 @@ public final class MusaRenderLayers {
             return p.any() ? new ForcedStateModel(original, p) : original;
         });
         Map<BlockState, BlockStateModel> sources = Map.copyOf(models);
-        models.replaceAll((state, original) -> LayeredBlockModel.applies(state)
-                ? new LayeredBlockModel(state, original, sources::get) : original);
+        models.replaceAll((state, original) -> FakeBlockModel.applies(state)
+                ? new FakeBlockModel(state, original, sources::get) : original);
         //?} else if >=1.21.4 {
         /*replaceModels(event.getBakingResult().blockStateModels());
         *///?} else {
@@ -173,8 +172,8 @@ public final class MusaRenderLayers {
         Map<ModelResourceLocation, BakedModel> sources = Map.copyOf(models);
         for (var holder : ModBlocks.BLOCKS.getEntries()) {
             for (BlockState state : holder.get().getStateDefinition().getPossibleStates()) {
-                if (LayeredBlockModel.applies(state)) models.computeIfPresent(BlockModelShaper.stateToModelLocation(state),
-                        (key, original) -> new LayeredBlockModel(state, original,
+                if (FakeBlockModel.applies(state)) models.computeIfPresent(BlockModelShaper.stateToModelLocation(state),
+                        (key, original) -> new FakeBlockModel(state, original,
                                 material -> sources.get(BlockModelShaper.stateToModelLocation(material))));
             }
         }

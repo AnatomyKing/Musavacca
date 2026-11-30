@@ -33,11 +33,11 @@ public final class TeleportDeviceIdentity {
         *///?} else {
         if (existing.dimension().equals(level.dimension().location().toString()) && existing.ownerPos().equals(pos)) return deviceId;
         //?}
-        if (existing.dimensionId() == null) return deviceId;
+        if (existing.dimensionId() == null) return UUID.randomUUID();
         ServerLevel oldLevel = level.getServer().getLevel(ResourceKey.create(Registries.DIMENSION, existing.dimensionId()));
-        if (oldLevel == null) return deviceId;
+        if (oldLevel == null) return UUID.randomUUID();
         BlockPos oldPos = existing.ownerPos();
-        if (!oldLevel.getChunkSource().hasChunk(oldPos.getX() >> 4, oldPos.getZ() >> 4)) return deviceId;
+        if (!oldLevel.getChunkSource().hasChunk(oldPos.getX() >> 4, oldPos.getZ() >> 4)) return UUID.randomUUID();
         BlockEntity previous = oldLevel.getBlockEntity(oldPos);
         if (previous instanceof MusavaccaPortalDoorBlockEntity door && deviceId.equals(door.getDeviceId())
                 || previous instanceof MusavaccaPortalTrapdoorBlockEntity trapdoor && deviceId.equals(trapdoor.getDeviceId())

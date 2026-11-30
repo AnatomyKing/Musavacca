@@ -4,8 +4,10 @@ import com.mojang.blaze3d.platform.InputConstants;
 import space.anatomyuniverse.musavacca.MusaCore;
 import space.anatomyuniverse.musavacca.bar.balance.ClientBalanceData;
 import space.anatomyuniverse.musavacca.gui.menu.VocoDialerMenu;
+import space.anatomyuniverse.musavacca.teleport.PearlGlyph;
 
-import java.util.concurrent.ThreadLocalRandom;
+import java.util.Arrays;
+import java.util.UUID;
 import java.util.function.IntConsumer;
 //? if <1.21.2 {
 /*import com.mojang.blaze3d.systems.RenderSystem;
@@ -51,9 +53,9 @@ public final class VocoDialerControl {
     private static final int DIAL_HOLE_HALF_COVERED_COUNT = 14 * 14 / 2;
     private static final float STOPPER_MAX_SWING_ANGLE_RADIANS = -(float) (Math.PI / 2.0D);
     private static final Rect MIDDLE_BUTTON = new Rect(66, 66, 90, 91);
-    private static final Rect DRAWER_HANDLE = new Rect(129, 16, 157, 45);
     private static final int DRAWER_TRAVEL = 51;
     private static final Rect[] DRAWER_BUTTONS = {new Rect(111, 23, 121, 36), new Rect(137, 23, 147, 36)};
+    private static final GlyphTextures[] GLYPH_TEXTURES = Arrays.stream(PearlGlyph.values()).map(GlyphTextures::new).toArray(GlyphTextures[]::new);
     private static final DialEntry[] DIAL_ENTRIES = {
         new DialEntry(new Hole(83, 33), 1, 10),
         new DialEntry(new Hole(83, 8), 2, 11),
@@ -80,8 +82,11 @@ public final class VocoDialerControl {
     private boolean drawerOpen = false;
     private float drawerProgress = 0.0F;
     private int drawerOffset = 0;
+    private int drawerTravel = DRAWER_TRAVEL;
     private long drawerUpdateNanos = 0L;
-    private final PearlGlyph[] drawerGlyphs = {PearlGlyph.G, PearlGlyph.TWO};
+    private final PearlGlyph[] drawerGlyphs = new PearlGlyph[2];
+    private UUID drawerToken = VocoDialerMenu.NO_SELECTION;
+    private boolean drawerSelectable = false;
     private int pressedDrawerButton = -1;
     private DialEntry activeDialEntry = null;
     private DialEntry returningDialEntry = null;
@@ -90,6 +95,21 @@ public final class VocoDialerControl {
 
     public VocoDialerControl(IntConsumer buttonSender) {
         this.buttonSender = buttonSender;
+    }
+
+    public void updateChoices(VocoDialerMenu menu) {
+        if (!this.drawerToken.equals(menu.getChoiceToken())) {
+            this.drawerToken = menu.getChoiceToken();
+            this.pressedDrawerButton = -1;
+        }
+        if (menu.hasChoices()) {
+            for (int index = 0; index < this.drawerGlyphs.length; index++) this.drawerGlyphs[index] = PearlGlyph.byId(menu.getChoiceGlyph(index));
+        }
+        if (this.drawerOpen != menu.hasChoices()) {
+            this.drawerOpen = menu.hasChoices();
+            this.drawerUpdateNanos = System.nanoTime();
+        }
+        this.drawerSelectable = menu.canChoose();
     }
 
     //? if >=1.21.11 {
@@ -120,9 +140,11 @@ public final class VocoDialerControl {
         this.blitTexture(graphics, BLUE_SPRITE_TEXTURE, guiX + 105 + this.drawerOffset, guiY + 16, 52, 29);
         this.nextLayer(graphics);
         for (int i = 0; i < DRAWER_BUTTONS.length; i++) {
-            Rect rect = DRAWER_BUTTONS[i];
+            Rect rect = this.drawerButton(i);
             PearlGlyph glyph = this.drawerGlyphs[i];
-            this.blitTexture(graphics, this.pressedDrawerButton == i ? glyph.pressed : glyph.normal,
+            if (glyph == null) continue;
+            GlyphTextures textures = GLYPH_TEXTURES[glyph.ordinal()];
+            this.blitTexture(graphics, this.pressedDrawerButton == i ? textures.pressed() : textures.normal(),
                     guiX + this.drawerOffset + rect.minX(), guiY + rect.minY(), 10, 13);
         }
         this.nextLayer(graphics);
@@ -240,24 +262,14 @@ public final class VocoDialerControl {
         if (button != InputConstants.MOUSE_BUTTON_LEFT) return false;
         if (mouseX >= guiX + 157 && this.drawerOffset > 0) {
             for (int i = 0; i < DRAWER_BUTTONS.length; i++) {
-                if (!this.isMouseInsideRect(mouseX, mouseY, guiX + this.drawerOffset, guiY, DRAWER_BUTTONS[i])) continue;
-                if (this.drawerOpen && this.drawerProgress == 1.0F) this.pressedDrawerButton = i;
+                if (!this.isMouseInsideRect(mouseX, mouseY, guiX + this.drawerOffset, guiY, this.drawerButton(i))) continue;
+                if (this.drawerSelectable && this.drawerProgress == 1.0F && this.drawerGlyphs[i] != null) {
+                    this.pressedDrawerButton = i;
+                    this.drawerSelectable = false;
+                    this.buttonSender.accept(VocoDialerMenu.BUTTON_CHOICE_0 + i);
+                }
                 return true;
             }
-        }
-        if (this.isMouseInsideRect(mouseX, mouseY, guiX + this.drawerOffset, guiY, DRAWER_HANDLE)) {
-            this.drawerOpen = !this.drawerOpen;
-            this.pressedDrawerButton = -1;
-            if (this.drawerOpen) {
-                PearlGlyph[] glyphs = PearlGlyph.values();
-                ThreadLocalRandom random = ThreadLocalRandom.current();
-                int left = random.nextInt(glyphs.length);
-                int right = random.nextInt(glyphs.length - 1);
-                this.drawerGlyphs[0] = glyphs[left];
-                this.drawerGlyphs[1] = glyphs[right >= left ? right + 1 : right];
-            }
-            this.drawerUpdateNanos = System.nanoTime();
-            return true;
         }
         if (this.isMouseInsideRect(mouseX, mouseY, guiX, guiY, MIDDLE_BUTTON)) {
             this.lettersBase = !this.lettersBase;
@@ -327,8 +339,15 @@ public final class VocoDialerControl {
             this.drawerProgress = Math.max(0.0F, Math.min(1.0F, this.drawerProgress + (this.drawerOpen ? step : -step)));
             this.drawerUpdateNanos = this.drawerProgress == (this.drawerOpen ? 1.0F : 0.0F) ? 0L : now;
         }
-        int travel = Math.max(0, Math.min(DRAWER_TRAVEL, availableWidth));
-        this.drawerOffset = Math.round(travel * easeInOutSine(this.drawerProgress));
+        this.drawerTravel = Math.max(0, Math.min(DRAWER_TRAVEL, availableWidth));
+        this.drawerOffset = Math.round(this.drawerTravel * easeInOutSine(this.drawerProgress));
+    }
+
+    private Rect drawerButton(int index) {
+        if (this.drawerTravel == DRAWER_TRAVEL) return DRAWER_BUTTONS[index];
+        int x = 157 - this.drawerTravel + Math.max(0, (this.drawerTravel - 10) / 2);
+        int y = 17 + 14 * index;
+        return new Rect(x, y, x + 10, y + 13);
     }
 
     private void updateAnimations() {
@@ -496,18 +515,13 @@ public final class VocoDialerControl {
         return delta;
     }
 
-    private enum PearlGlyph {
-        TWO("2"), G("g"), H("h"), C("c");
-
-        //? if >=1.21.11 {
-        /*private final Identifier normal, pressed;
-        *///?} else {
-        private final ResourceLocation normal, pressed;
-        //?}
-
-        PearlGlyph(String name) {
-            this.normal = guiTexture("pearl_" + name);
-            this.pressed = guiTexture("pearl_" + name + "_pressed");
+    //? if >=1.21.11 {
+    /*private record GlyphTextures(Identifier normal, Identifier pressed) {
+    *///?} else {
+    private record GlyphTextures(ResourceLocation normal, ResourceLocation pressed) {
+    //?}
+        private GlyphTextures(PearlGlyph glyph) {
+            this(guiTexture("pearl_" + glyph.suffix()), guiTexture("pearl_" + glyph.suffix() + "_pressed"));
         }
     }
 

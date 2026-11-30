@@ -2,7 +2,7 @@ package space.anatomyuniverse.musavacca.teleport;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -18,6 +18,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.portal.PortalShape;
 import net.minecraft.world.phys.Vec3;
+import space.anatomyuniverse.musavacca.MusaMessages;
 import space.anatomyuniverse.musavacca.block.ModBlocks;
 import space.anatomyuniverse.musavacca.block.custom.MusavaccaPortalDoorBlock;
 import space.anatomyuniverse.musavacca.block.custom.MusavaccaPortalTrapdoorBlock;
@@ -31,9 +32,11 @@ import space.anatomyuniverse.musavacca.block.entity.custom.PearlPortalBlockEntit
 import space.anatomyuniverse.musavacca.block.entity.custom.VocoPostBlockEntity;
 import space.anatomyuniverse.musavacca.block.entity.custom.VocoTableBlockEntity;
 import space.anatomyuniverse.musavacca.economy.TeleportEconomy;
+import space.anatomyuniverse.musavacca.portal.PearlPortalTransform;
 import space.anatomyuniverse.musavacca.vococaller.VocoCallerNetwork;
 
-import java.util.HashSet;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -49,38 +52,52 @@ public final class HexTeleportResolver {
 
     public record ResolvedTrapdoorEndpoint(ServerLevel level, HexTeleportDirectory.DoorEndpoint endpoint) {}
 
-    public static boolean teleportToHex(ServerPlayer player, int hexColor, int cost) {
+    public static TeleportEconomy.Result teleportToHex(ServerPlayer player, int hexColor, int cost) {
         MinecraftServer server = player.level().getServer();
-        if (server == null) return false;
+        if (server == null) return TeleportEconomy.Result.FAILED;
         int normalizedHex = HexTeleportDirectory.normalizeHex(hexColor);
         HexTeleportDirectory directory = HexTeleportDirectory.get(server);
         HexTeleportDirectory.PhoneRegistration phone = directory.getPhoneRegistrationByHex(normalizedHex).orElse(null);
         if (phone != null) return VocoCallerNetwork.teleportToPhone(player, phone, cost);
-        Set<UUID> attempted = new HashSet<>();
-        while (true) {
-            List<HexTeleportDirectory.Endpoint> endpoints = directory.getEndpointsByHex(normalizedHex);
-            HexTeleportDirectory.Endpoint next = null;
-            for (HexTeleportDirectory.Endpoint endpoint : endpoints) {
-                if (attempted.add(endpoint.endpointId())) {
-                    next = endpoint;
-                    break;
-                }
-            }
-            if (next == null) break;
-            Optional<ResolvedEndpoint> resolved = resolveEndpoint(server, next);
-            if (resolved.isPresent()) {
-                ResolvedEndpoint target = resolved.get();
-                return TeleportEconomy.tryTeleport(player, cost, () -> teleport(player, target));
-            }
+        List<HexTeleportDirectory.Endpoint> endpoints = getCallEndpoints(player, normalizedHex);
+        if (endpoints.size() == 1) {
+            HexTeleportDirectory.Endpoint endpoint = endpoints.getFirst();
+            return teleportToEndpoint(player, endpoint.endpointId(), normalizedHex, endpoint.glyph(), cost);
         }
-        //? if >=26.1 {
-        /*player.sendOverlayMessage(
-                Component.literal("No active teleport address found for #" + HexTeleportDirectory.toHex(normalizedHex) + "."));
-        *///?} else {
-        player.displayClientMessage(
-                Component.literal("No active teleport address found for #" + HexTeleportDirectory.toHex(normalizedHex) + "."), true);
-        //?}
-        return false;
+        if (endpoints.isEmpty()) MusaMessages.destinationUnavailable(player, normalizedHex);
+        return TeleportEconomy.Result.FAILED;
+    }
+
+    public static List<HexTeleportDirectory.Endpoint> getCallEndpoints(ServerPlayer player, int hexColor) {
+        MinecraftServer server = player.level().getServer();
+        if (server == null) return List.of();
+        int hex = HexTeleportDirectory.normalizeHex(hexColor);
+        HexTeleportDirectory directory = HexTeleportDirectory.get(server);
+        List<HexTeleportDirectory.Endpoint> result = new ArrayList<>(2);
+        for (HexTeleportDirectory.Endpoint endpoint : directory.getEndpointsByHex(hex)) {
+            if (endpoint.dimensionId() == null) continue;
+            ServerLevel level = server.getLevel(ResourceKey.create(Registries.DIMENSION, endpoint.dimensionId()));
+            if (level == null) continue;
+            keepChunkLoaded(level, endpoint.ownerPos());
+            HexTeleportDirectory.Endpoint current = directory.getEndpoint(endpoint.endpointId()).orElse(null);
+            if (current == null || current.hexColor() != hex) continue;
+            if ((current.kind().isPortal() || current.kind().isDoor()) && PearlGlyph.byId(current.glyph()) == null) continue;
+            if (resolveEndpoint(server, current).isPresent()) result.add(current);
+        }
+        result.sort(Comparator.comparingInt(HexTeleportDirectory.Endpoint::glyph)
+                .thenComparing(HexTeleportDirectory.Endpoint::endpointId));
+        return List.copyOf(result);
+    }
+
+    public static TeleportEconomy.Result teleportToEndpoint(ServerPlayer player, UUID endpointId, int hexColor, int glyph, int cost) {
+        MinecraftServer server = player.level().getServer();
+        if (server == null || endpointId == null) return TeleportEconomy.Result.FAILED;
+        HexTeleportDirectory.Endpoint endpoint = HexTeleportDirectory.get(server).getEndpoint(endpointId).orElse(null);
+        if (endpoint == null || endpoint.hexColor() != HexTeleportDirectory.normalizeHex(hexColor) || endpoint.glyph() != glyph) {
+            return TeleportEconomy.Result.FAILED;
+        }
+        ResolvedEndpoint target = resolveEndpoint(server, endpoint).orElse(null);
+        return target == null ? TeleportEconomy.Result.FAILED : TeleportEconomy.tryTeleportResult(player, cost, () -> teleport(player, target));
     }
 
     public static Optional<ResolvedEndpoint> resolveLinkedPortal(ServerLevel sourceLevel, UUID sourcePortalId) {
@@ -112,6 +129,7 @@ public final class HexTeleportResolver {
         ServerLevel ownerLevel = server.getLevel(ResourceKey.create(Registries.DIMENSION, endpoint.dimensionId()));
         if (ownerLevel == null) return Optional.empty();
         keepChunkLoaded(ownerLevel, endpoint.ownerPos());
+        if (HexTeleportDirectory.get(server).getEndpoint(endpoint.endpointId()).orElse(null) != endpoint) return Optional.empty();
         if (!isEndpointStillValid(ownerLevel, endpoint)) return Optional.empty();
 
         ServerLevel destinationLevel = ownerLevel;
@@ -121,7 +139,7 @@ public final class HexTeleportResolver {
         if (endpoint.kind().isPortal()) {
             if (!(ownerLevel.getBlockEntity(endpoint.ownerPos()) instanceof PearlPortalBlockEntity portal)) return Optional.empty();
             targetPos = portal.getPortalShape().center();
-        } else if (endpoint.kind().isVoco()) {
+        } else if (endpoint.kind().isVoco() || endpoint.kind().isDoor()) {
             VocoTeleportLogic.EndpointTarget target =
                     VocoTeleportLogic.getEndpointTarget(ownerLevel, endpoint.ownerPos(), ReceptorPosition.byId(endpoint.slotId()));
             targetPos = target.pos();
@@ -170,6 +188,10 @@ public final class HexTeleportResolver {
             case PEARL_PORTAL -> isValidPearlPortalEndpoint(level, pos, endpoint);
             case VOCO_POST_RECEPTOR_CORNER -> isValidVocoPostReceptorCornerEndpoint(level, pos, state, endpoint);
             case VOCO_TABLE_RECEPTOR_CORNER -> isValidVocoTableReceptorCornerEndpoint(level, pos, state, endpoint);
+            case PORTAL_DOOR -> isDoorEndpointStillValid(level, HexTeleportDirectory.DoorEndpoint.of(endpoint))
+                    && level.getBlockEntity(pos) instanceof MusavaccaPortalDoorBlockEntity door && door.getGlyph() == endpoint.glyph();
+            case PORTAL_TRAPDOOR -> isTrapdoorEndpointStillValid(level, HexTeleportDirectory.DoorEndpoint.of(endpoint))
+                    && level.getBlockEntity(pos) instanceof MusavaccaPortalTrapdoorBlockEntity trapdoor && trapdoor.getGlyph() == endpoint.glyph();
             default -> false;
         };
     }
@@ -218,6 +240,7 @@ public final class HexTeleportResolver {
         }
         return portalBe.isValidPortalTile()
                 && endpoint.endpointId().equals(portalBe.getPortalId())
+                && portalBe.getGlyph() == endpoint.glyph()
                 && HexTeleportDirectory.normalizeHex(portalBe.getHexColor()) == endpoint.hexColor();
     }
 
@@ -254,13 +277,45 @@ public final class HexTeleportResolver {
     }
 
     public static boolean teleport(ServerPlayer player, ResolvedEndpoint resolved) {
-        return teleportToTarget(player, resolved.level(), resolved.targetPos(), resolved.yaw(), resolved.pitch());
+        ServerLevel level = resolved.level();
+        BlockPos pos = resolved.endpoint().ownerPos();
+        if (resolved.endpoint().kind().isPortal()) {
+            if (!(level.getBlockEntity(pos) instanceof PearlPortalBlockEntity portal)) return false;
+            PearlPortalTransform.Result target = PearlPortalTransform.calculateArrival(player, portal.getPortalShape());
+            return teleportArrival(player, level, target.position(), target.deltaMovement(), target.yRot(), target.xRot(), resolved.endpoint().hexColor());
+        }
+        return teleportCall(player, level, resolved.targetPos(), player.getDimensions(player.getPose()),
+                resolved.yaw(), resolved.pitch(), resolved.endpoint().hexColor());
+    }
+
+    private static boolean teleportArrival(
+            ServerPlayer player, ServerLevel level, Vec3 position, Vec3 movement, float yaw, float pitch, int hex) {
+        keepChunkLoaded(level, BlockPos.containing(position));
+        EntityDimensions body = player.getDimensions(Pose.STANDING);
+        if (!teleportCall(player, level, position, body, yaw, pitch, hex)) return false;
+        player.setDeltaMovement(movement);
+        player.connection.send(new ClientboundSetEntityMotionPacket(player));
+        player.resetFallDistance();
+        return true;
+    }
+
+    private static boolean teleportCall(
+            ServerPlayer player, ServerLevel level, Vec3 wantedPos, EntityDimensions body, float yaw, float pitch, int hex) {
+        Vec3 safePos = PortalShape.findCollisionFreePosition(wantedPos, level, player, body);
+        if (!level.noCollision(player, body.makeBoundingBox(safePos))) {
+            MusaMessages.arrivalBlocked(player);
+            return false;
+        }
+        if (teleportToPosition(player, level, safePos, yaw, pitch)) return true;
+        MusaMessages.destinationUnavailable(player, hex);
+        return false;
     }
 
     public static boolean teleportToTarget(ServerPlayer player, ServerLevel targetLevel, Vec3 wantedPos, float yaw, float pitch) {
         EntityDimensions dimensions = player.getDimensions(player.getPose());
         Vec3 safePos = PortalShape.findCollisionFreePosition(wantedPos, targetLevel, player, dimensions);
-        return teleportToPosition(player, targetLevel, safePos, yaw, pitch);
+        return targetLevel.noCollision(player, dimensions.makeBoundingBox(safePos))
+                && teleportToPosition(player, targetLevel, safePos, yaw, pitch);
     }
 
     public static boolean teleportToVocoExit(ServerPlayer player, ServerLevel owner, VocoTeleportLogic.EndpointTarget target) {

@@ -1,25 +1,17 @@
 package space.anatomyuniverse.musavacca.basuke.summon;
 
-//? if >=26.1 {
-/*import net.minecraft.world.item.ItemStackTemplate;
-*///?}
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.BundleContents;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import space.anatomyuniverse.musavacca.basuke.eating.VocoTableEatingLogic;
 import space.anatomyuniverse.musavacca.block.custom.VocoTableBlock;
-import space.anatomyuniverse.musavacca.block.custom.logic.GlinsterLogic;
 import space.anatomyuniverse.musavacca.block.entity.custom.VocoTableBlockEntity;
 import space.anatomyuniverse.musavacca.component.ModDataComponents;
 import space.anatomyuniverse.musavacca.entity.mob.basuke.Basuke;
@@ -28,11 +20,9 @@ import space.anatomyuniverse.musavacca.item.custom.OpenVocoCallerItem;
 import space.anatomyuniverse.musavacca.item.custom.SimCardItem;
 import space.anatomyuniverse.musavacca.teleport.HexTeleportDirectory;
 
-import java.util.List;
 import java.util.UUID;
 
 public final class BasukeVocoCalling {
-    public static final int EATING_TIME_TICKS = VocoTableEatingLogic.DEFAULT_EATING_TIME_TICKS;
     private static final String TAG_CALLING_PLAYER_UUID = "musavacca_voco_calling_player_uuid";
 
     private BasukeVocoCalling() {}
@@ -81,16 +71,11 @@ public final class BasukeVocoCalling {
         ItemStack recoveredSim = simCardStack.copyWithCount(1);
         clearGivingPlayer(recoveredSim);
         ItemStack recoveredPhone = displayedPhone.copyWithCount(1);
-        //? if >=26.1 {
-        /*recoveredPhone.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(List.of(ItemStackTemplate.fromNonEmptyStack(recoveredSim))));
-        *///?} else {
-        recoveredPhone.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(List.of(recoveredSim)));
-        //?}
+        OpenVocoCallerItem.setSim(recoveredPhone, recoveredSim);
         tableBe.setDisplayedItem(recoveredPhone, 1);
         simCardStack.shrink(1);
         basuke.setItemInHand(InteractionHand.MAIN_HAND, simCardStack.isEmpty() ? ItemStack.EMPTY : simCardStack);
-        GlinsterLogic.burst(level, tablePos);
-        playCallingSounds(level, tablePos);
+        VocoTableEatingLogic.playCompletionEffects(level, tablePos);
         return true;
     }
 
@@ -146,28 +131,6 @@ public final class BasukeVocoCalling {
                 && stack.is(ModItems.BANANA_PHONE.get())
                 && stack.getItem() instanceof OpenVocoCallerItem
                 && OpenVocoCallerItem.getSim(stack).isEmpty();
-    }
-
-    private static void playCallingSounds(@NotNull ServerLevel level, @NotNull BlockPos tablePos) {
-        Vec3 itemDisplayCenter = new Vec3(tablePos.getX() + 0.5D, tablePos.getY() + 1.20D, tablePos.getZ() + 0.5D);
-        level.playSound(
-                null,
-                itemDisplayCenter.x,
-                itemDisplayCenter.y,
-                itemDisplayCenter.z,
-                SoundEvents.ENCHANTMENT_TABLE_USE,
-                SoundSource.BLOCKS,
-                0.85F,
-                1.35F);
-        level.playSound(
-                null,
-                itemDisplayCenter.x,
-                itemDisplayCenter.y,
-                itemDisplayCenter.z,
-                SoundEvents.AMETHYST_BLOCK_CHIME,
-                SoundSource.BLOCKS,
-                0.65F,
-                1.65F);
     }
 
     public record ActiveCalling(int hexColor, @NotNull UUID ownerUuid) {

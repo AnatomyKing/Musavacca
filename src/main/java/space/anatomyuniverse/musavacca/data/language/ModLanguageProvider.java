@@ -7,6 +7,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.common.data.LanguageProvider;
 import space.anatomyuniverse.musavacca.MusaCore;
+import space.anatomyuniverse.musavacca.MusaMessages;
 import space.anatomyuniverse.musavacca.item.ModSmithingTemplates;
 
 import java.util.HashSet;
@@ -53,6 +54,7 @@ public final class ModLanguageProvider extends LanguageProvider {
             addGenerated(generatedKeys, effect.getDescriptionId(), humanize(id.getPath()));
         }
         addSmithingTemplateTranslations(generatedKeys);
+        MusaMessages.addTranslations((key, value) -> addGenerated(generatedKeys, key, value));
         String tabKey = "itemGroup." + modId + ".musavacca_tab";
         addGenerated(generatedKeys, tabKey, "Musavacca");
         OVERRIDES.forEach(this::add);

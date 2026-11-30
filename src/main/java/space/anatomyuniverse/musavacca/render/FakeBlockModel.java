@@ -16,13 +16,11 @@ import space.anatomyuniverse.musavacca.block.custom.ImbuedBlock;
 import space.anatomyuniverse.musavacca.block.custom.ImbuedShape;
 import space.anatomyuniverse.musavacca.block.custom.MusavaccaPortalDoorBlock;
 import space.anatomyuniverse.musavacca.block.custom.PearlCopycatBlock;
-import space.anatomyuniverse.musavacca.block.entity.renderer.LayeredBlockTint;
 import space.anatomyuniverse.musavacca.tint.BlockTintData;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.BiConsumer;
 import java.util.function.Function;
 
 //? if >=1.21.5 {
@@ -61,31 +59,49 @@ import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 *///?}
 
 //? if >=1.21.5 {
-public final class LayeredBlockModel extends DelegateBlockStateModel {
+public final class FakeBlockModel extends DelegateBlockStateModel {
 //?} else if >=1.21.4 {
-/*public final class LayeredBlockModel extends DelegateBakedModel {
+/*public final class FakeBlockModel extends DelegateBakedModel {
 *///?} else {
-/*public final class LayeredBlockModel extends BakedModelWrapper<BakedModel> {
+/*public final class FakeBlockModel extends BakedModelWrapper<BakedModel> {
 *///?}
     private static final Direction[] DIRECTIONS = Direction.values();
     private final BlockState state;
+    private final boolean portalCarrier;
+    private final boolean portalOverlay;
+    private final boolean nativeCarrier;
+    private final FakeBlockModel directModel;
     //? if >=1.21.5 {
     private final Function<BlockState, BlockStateModel> models;
 
-    public LayeredBlockModel(BlockState state, BlockStateModel original, Function<BlockState, BlockStateModel> models) {
+    public FakeBlockModel(BlockState state, BlockStateModel original, Function<BlockState, BlockStateModel> models) {
+        this(state, original, models, false);
+    }
+
+    private FakeBlockModel(BlockState state, BlockStateModel original, Function<BlockState, BlockStateModel> models, boolean direct) {
     //?} else {
     /*private static final ModelProperty<List<Part>> PARTS = new ModelProperty<>();
     private final Function<BlockState, BakedModel> models;
 
-    public LayeredBlockModel(BlockState state, BakedModel original, Function<BlockState, BakedModel> models) {
+    public FakeBlockModel(BlockState state, BakedModel original, Function<BlockState, BakedModel> models) {
+        this(state, original, models, false);
+    }
+
+    private FakeBlockModel(BlockState state, BakedModel original, Function<BlockState, BakedModel> models, boolean direct) {
     *///?}
         super(original);
         this.state = state;
         this.models = models;
+        portalCarrier = BlockTint.isPortalCarrier(state);
+        portalOverlay = portalCarrier && BlockTint.hasPortalOverlay(state);
+        nativeCarrier = portalCarrier && !direct;
+        directModel = nativeCarrier ? new FakeBlockModel(state, original, models, true) : this;
     }
 
+    public FakeBlockModel directModel() { return directModel; }
+
     public static boolean applies(BlockState state) {
-        return state.getBlock() instanceof PearlCopycatBlock || LayeredBlockTint.isPortalCarrier(state)
+        return state.getBlock() instanceof PearlCopycatBlock || BlockTint.isPortalCarrier(state)
                 || state.is(ModBlocks.PEARL_PORTAL.get()) || state.is(ModBlocks.PEARL_FIRE.get());
     }
 
@@ -112,11 +128,11 @@ public final class LayeredBlockModel extends DelegateBlockStateModel {
     }
 
     @Nullable
-    private static LayeredBlockTint tint(@Nullable BlockAndTintGetter level, BlockPos pos, BlockState state,
+    private static BlockTint tint(@Nullable BlockAndTintGetter level, BlockPos pos, BlockState state,
                                          BlockState material, BlockTintData data) {
-        if (imbued(state)) return level == null ? LayeredBlockTint.forImbued(data.hex())
-                : LayeredBlockTint.forImbuedWorld(level, pos, material, data.hex());
-        return LayeredBlockTint.forBlock(material, data.hex(), data.corners());
+        if (imbued(state)) return level == null ? BlockTint.forImbued(data.hex())
+                : BlockTint.forImbuedWorld(level, pos, material, data.hex());
+        return BlockTint.forBlock(material, data.hex(), data.corners());
     }
 
     private static Vec3 offset(@Nullable BlockAndTintGetter level, BlockPos pos, BlockState state, boolean copied, Vec3 translation) {
@@ -142,30 +158,33 @@ public final class LayeredBlockModel extends DelegateBlockStateModel {
         return faces.stream().allMatch(List::isEmpty);
     }
 
-    private static void transform(List<BakedQuad> source, @Nullable LayeredBlockTint tint,
-                                  @Nullable BlockAndTintGetter level, BlockPos pos, BlockState material,
-                                  boolean copied, Vec3 translation, BiConsumer<BakedQuad, Boolean> output) {
+    private void transform(List<BakedQuad> source, @Nullable BlockTint tint,
+                           @Nullable BlockAndTintGetter level, BlockPos pos, BlockState material,
+                           boolean copied, Vec3 translation, List<BakedQuad> output) {
         for (BakedQuad quad : source) {
-            BiConsumer<BakedQuad, Integer> emit = (face, color) -> {
-                boolean layered = color != MusavaccaTints.NO_TINT;
-                boolean replace = layered && tint != null && tint.replacesMaterialColor();
-                int index = LayeredBlockTint.tintIndex(face);
-                boolean sourceTint = copied && index >= 0;
-                int baked = color;
-                if (sourceTint && !replace) {
-                    //? if >=26.1 {
-                    /*var provider = Minecraft.getInstance().getBlockColors().getTintSource(material, index);
-                    int original = provider == null ? -1 : level == null ? provider.color(material)
-                            : provider.colorInWorld(material, level, pos);
-                    *///?} else {
-                    int original = Minecraft.getInstance().getBlockColors().getColor(material, level, pos, index);
-                    //?}
-                    baked = LayeredBlockTint.multiply(0xFF000000 | original, color) & 0xFFFFFF;
-                }
-                output.accept(LayeredBlockTint.bake(face, baked, replace, sourceTint || replace, translation), layered);
-            };
-            if (tint == null) emit.accept(quad, MusavaccaTints.NO_TINT);
-            else tint.emit(quad, emit);
+            if (!copied && portalOverlay && BlockTint.isPortal(BlockTint.sprite(quad).contents()) == nativeCarrier) continue;
+            if (nativeCarrier) {
+                output.add(quad);
+                continue;
+            }
+            BakedQuad face = tint == null ? quad : tint.apply(quad);
+            if (face == null) continue;
+            boolean recolored = face != quad;
+            boolean replace = recolored && tint.replacesMaterialColor();
+            int index = BlockTint.tintIndex(face);
+            boolean sourceTint = copied && index >= 0;
+            int color = recolored ? 0xFFFFFF : MusavaccaTints.NO_TINT;
+            if (sourceTint && !replace) {
+                //? if >=26.1 {
+                /*var provider = Minecraft.getInstance().getBlockColors().getTintSource(material, index);
+                int original = provider == null ? -1 : level == null ? provider.color(material)
+                        : provider.colorInWorld(material, level, pos);
+                *///?} else {
+                int original = Minecraft.getInstance().getBlockColors().getColor(material, level, pos, index);
+                //?}
+                color = BlockTint.multiply(0xFF000000 | original, color) & 0xFFFFFF;
+            }
+            output.add(BlockTint.bake(face, color, replace, sourceTint || replace, translation));
         }
     }
 
@@ -187,7 +206,7 @@ public final class LayeredBlockModel extends DelegateBlockStateModel {
             *///?} else {
             List<BlockModelPart> output) {
             //?}
-        collect(level, pos, state, data(level, pos, state), random, output);
+        collect(level, pos, state, nativeCarrier ? BlockTintData.EMPTY : data(level, pos, state), random, output);
     }
 
     private void collect(@Nullable BlockAndTintGetter level, BlockPos pos, BlockState state, BlockTintData data,
@@ -197,17 +216,24 @@ public final class LayeredBlockModel extends DelegateBlockStateModel {
             *///?} else {
             List<BlockModelPart> output) {
             //?}
+        if (nativeCarrier && !portalOverlay) {
+            if (level == null) delegate.collectParts(random, output);
+            else delegate.collectParts(level, pos, state, random, output);
+            return;
+        }
         BlockState source = material(level, pos, state, data);
-        append(level, pos, source, source != state, tint(level, pos, state, source, data), Vec3.ZERO, random, output);
+        if (nativeCarrier || !portalCarrier || portalOverlay)
+            append(level, pos, source, source != state, nativeCarrier ? null : tint(level, pos, state, source, data), Vec3.ZERO, random, output);
+        if (nativeCarrier) return;
         for (BlockTintData.Candle candle : data.candles()) {
             append(level, pos.above(), candle.state(), true,
-                    LayeredBlockTint.forBlock(candle.state(), candle.hex(), List.of()), candle.offset(),
+                    BlockTint.forBlock(candle.state(), candle.hex(), List.of()), candle.offset(),
                     RandomSource.create(candle.state().getSeed(pos.above())), output);
         }
     }
 
     private void append(@Nullable BlockAndTintGetter level, BlockPos pos, BlockState source, boolean copied,
-                        @Nullable LayeredBlockTint tint, Vec3 translation, RandomSource random,
+                        @Nullable BlockTint tint, Vec3 translation, RandomSource random,
             //? if >=26.1 {
             /*List<BlockStateModelPart> output) {
         List<BlockStateModelPart> parts = new ArrayList<>();
@@ -225,31 +251,17 @@ public final class LayeredBlockModel extends DelegateBlockStateModel {
         for (var original : parts) {
             List<List<BakedQuad>> normal = faces();
             //? if <26.1 {
-            List<List<BakedQuad>> masked = faces();
             var layer = original.getRenderType(source);
             //?}
             for (int face = 0; face < 7; face++) {
                 int target = offset.equals(Vec3.ZERO) && (tint == null || !tint.imbued()) ? face : 6;
-                transform(original.getQuads(face == 6 ? null : DIRECTIONS[face]), tint, level, pos, source, copied, offset,
-                        (quad, layered) -> {
-                            //? if >=26.1 {
-                            /*normal.get(target).add(quad);
-                            *///?} else if >=1.21.6 {
-                            (layered && layer == ChunkSectionLayer.SOLID ? masked : normal).get(target).add(quad);
-                            //?} else {
-                            /*(layered && layer == RenderType.solid() ? masked : normal).get(target).add(quad);
-                            *///?}
-                        });
+                transform(original.getQuads(face == 6 ? null : DIRECTIONS[face]), tint,
+                        level, pos, source, copied, offset, normal.get(target));
             }
             //? if >=26.1 {
             /*if (!empty(normal)) output.add(new Part(original, freeze(normal)));
             *///?} else {
             if (!empty(normal)) output.add(new Part(original, freeze(normal), layer));
-            //? if >=1.21.6 {
-            if (!empty(masked)) output.add(new Part(original, freeze(masked), ChunkSectionLayer.CUTOUT));
-            //?} else {
-            /*if (!empty(masked)) output.add(new Part(original, freeze(masked), RenderType.cutout()));
-            *///?}
             //?}
         }
     }
@@ -257,6 +269,7 @@ public final class LayeredBlockModel extends DelegateBlockStateModel {
     //? if <26.1 {
     @Override
     public TextureAtlasSprite particleIcon(BlockAndTintGetter level, BlockPos pos, BlockState state) {
+        if (portalCarrier) return delegate.particleIcon(level, pos, state);
         BlockState source = material(level, pos, state, data(level, pos, state));
         BlockStateModel model = models.apply(source);
         if (model == null) return delegate.particleIcon();
@@ -273,6 +286,7 @@ public final class LayeredBlockModel extends DelegateBlockStateModel {
 
     @Override
     public int materialFlags(BlockAndTintGetter level, BlockPos pos, BlockState state) {
+        if (nativeCarrier) return delegate.materialFlags(level, pos, state);
         BlockTintData data = data(level, pos, state);
         BlockState source = material(level, pos, state, data);
         int flags = flags(level, pos, source, source != state);
@@ -288,6 +302,7 @@ public final class LayeredBlockModel extends DelegateBlockStateModel {
 
     @Override
     public Material.Baked particleMaterial(BlockAndTintGetter level, BlockPos pos, BlockState state) {
+        if (portalCarrier) return delegate.particleMaterial(level, pos, state);
         BlockState source = material(level, pos, state, data(level, pos, state));
         BlockStateModel model = models.apply(source);
         if (model == null) return delegate.particleMaterial();
@@ -352,23 +367,26 @@ public final class LayeredBlockModel extends DelegateBlockStateModel {
 
     @Override
     public ModelData getModelData(BlockAndTintGetter level, BlockPos pos, BlockState state, ModelData modelData) {
-        return modelData.derive().with(PARTS, prepare(level, pos, state, data(level, pos, state), state.getSeed(pos))).build();
+        BlockTintData tint = nativeCarrier ? BlockTintData.EMPTY : data(level, pos, state);
+        return modelData.derive().with(PARTS, prepare(level, pos, state, tint, state.getSeed(pos))).build();
     }
 
     private List<Part> prepare(@Nullable BlockAndTintGetter level, BlockPos pos, BlockState state, BlockTintData data, long seed) {
         List<Part> parts = new ArrayList<>();
         BlockState source = material(level, pos, state, data);
-        append(level, pos, source, source != state, tint(level, pos, state, source, data), Vec3.ZERO, seed, parts);
+        if (nativeCarrier || !portalCarrier || portalOverlay)
+            append(level, pos, source, source != state, nativeCarrier ? null : tint(level, pos, state, source, data), Vec3.ZERO, seed, parts);
+        if (nativeCarrier) return List.copyOf(parts);
         for (BlockTintData.Candle candle : data.candles()) {
             append(level, pos.above(), candle.state(), true,
-                    LayeredBlockTint.forBlock(candle.state(), candle.hex(), List.of()), candle.offset(),
+                    BlockTint.forBlock(candle.state(), candle.hex(), List.of()), candle.offset(),
                     candle.state().getSeed(pos.above()), parts);
         }
         return List.copyOf(parts);
     }
 
     private void append(@Nullable BlockAndTintGetter level, BlockPos pos, BlockState source, boolean copied,
-                        @Nullable LayeredBlockTint tint, Vec3 translation, long seed, List<Part> output) {
+                        @Nullable BlockTint tint, Vec3 translation, long seed, List<Part> output) {
         BakedModel model = models.apply(source);
         if (model == null) return;
         long sourceSeed = copied ? source.getSeed(pos) : seed;
@@ -382,18 +400,19 @@ public final class LayeredBlockModel extends DelegateBlockStateModel {
             }
             originals.add(new Part(freeze(faces), layer, model.useAmbientOcclusion(source, data, layer)));
         }
+        if (nativeCarrier && !portalOverlay) {
+            for (Part original : originals) if (!empty(original.faces())) output.add(original);
+            return;
+        }
         if (tint != null && !tint.prepareMaterial(originals, (part, face) -> part.faces().get(face == null ? 6 : face.ordinal()))) return;
         Vec3 offset = offset(level, pos, source, copied, translation);
         for (Part original : originals) {
             List<List<BakedQuad>> normal = faces();
-            List<List<BakedQuad>> masked = faces();
             for (int face = 0; face < 7; face++) {
                 int target = offset.equals(Vec3.ZERO) && (tint == null || !tint.imbued()) ? face : 6;
-                transform(original.faces().get(face), tint, level, pos, source, copied, offset,
-                        (quad, layered) -> (layered && original.layer() == RenderType.solid() ? masked : normal).get(target).add(quad));
+                transform(original.faces().get(face), tint, level, pos, source, copied, offset, normal.get(target));
             }
             if (!empty(normal)) output.add(new Part(freeze(normal), original.layer(), original.ao()));
-            if (!empty(masked)) output.add(new Part(freeze(masked), RenderType.cutout(), original.ao()));
         }
     }
 
@@ -420,6 +439,7 @@ public final class LayeredBlockModel extends DelegateBlockStateModel {
 
     @Override
     public TextureAtlasSprite getParticleIcon(ModelData data) {
+        if (portalCarrier) return super.getParticleIcon(data);
         BlockTintData tint = data.get(BlockTintData.PROPERTY);
         BakedModel model = models.apply(material(null, BlockPos.ZERO, state, tint == null ? BlockTintData.EMPTY : tint));
         return model == null ? super.getParticleIcon(data) : model.getParticleIcon(ModelData.EMPTY);

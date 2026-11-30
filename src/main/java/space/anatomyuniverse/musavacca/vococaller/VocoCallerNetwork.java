@@ -1,6 +1,5 @@
 package space.anatomyuniverse.musavacca.vococaller;
 
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,6 +13,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
+import space.anatomyuniverse.musavacca.MusaMessages;
 import space.anatomyuniverse.musavacca.component.ModDataComponents;
 import space.anatomyuniverse.musavacca.economy.TeleportEconomy;
 import space.anatomyuniverse.musavacca.effect.ModMobEffects;
@@ -147,10 +147,10 @@ public final class VocoCallerNetwork {
         return true;
     }
 
-    public static boolean teleportToPhone(ServerPlayer caller, HexTeleportDirectory.PhoneRegistration registration, int cost) {
-        if (caller == null || registration == null || !caller.isAlive()) return false;
+    public static TeleportEconomy.Result teleportToPhone(ServerPlayer caller, HexTeleportDirectory.PhoneRegistration registration, int cost) {
+        if (caller == null || registration == null || !caller.isAlive()) return TeleportEconomy.Result.FAILED;
         MinecraftServer server = caller.level().getServer();
-        if (server == null || isCalling(caller.getUUID())) return false;
+        if (server == null || isCalling(caller.getUUID())) return TeleportEconomy.Result.FAILED;
         for (ServerPlayer recipient : server.getPlayerList().getPlayers()) {
             if (!recipient.isAlive()
                     || !carriesPhone(recipient, registration.hexColor())
@@ -158,7 +158,7 @@ public final class VocoCallerNetwork {
                     || recipient.hasEffect(ModMobEffects.PLAYER_STATUS)) {
                 continue;
             }
-            if (!TeleportEconomy.canAfford(caller, cost)) return false;
+            if (!TeleportEconomy.canAfford(caller, cost)) return TeleportEconomy.Result.INSUFFICIENT_BALANCE;
             if (!recipient.addEffect(
                     new MobEffectInstance(ModMobEffects.PLAYER_STATUS, PLAYER_STATUS_DURATION_TICKS, 0, false, false, true))) continue;
             MobEffectInstance effect = recipient.getEffect(ModMobEffects.PLAYER_STATUS);
@@ -172,15 +172,10 @@ public final class VocoCallerNetwork {
                             server.overworld().getGameTime() + PLAYER_STATUS_DURATION_TICKS,
                             effect));
             PacketDistributor.sendToPlayer(recipient, new PlayerStatusCallerPayload(caller.getUUID(), caller.getName().getString()));
-            return true;
+            return TeleportEconomy.Result.SUCCESS;
         }
-        Component message = Component.literal("Voco phone #" + HexTeleportDirectory.toHex(registration.hexColor()) + " is unreachable.");
-        //? if >=26.1 {
-        /*caller.sendOverlayMessage(message);
-        *///?} else {
-        caller.displayClientMessage(message, true);
-        //?}
-        return false;
+        MusaMessages.destinationUnavailable(caller, registration.hexColor());
+        return TeleportEconomy.Result.FAILED;
     }
 
     public static boolean answerCall(ServerPlayer recipient, boolean accepted) {

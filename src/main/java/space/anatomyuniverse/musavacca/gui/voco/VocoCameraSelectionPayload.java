@@ -15,6 +15,7 @@ import space.anatomyuniverse.musavacca.block.custom.VocoPostBlock;
 import space.anatomyuniverse.musavacca.block.custom.VocoTableBlock;
 import space.anatomyuniverse.musavacca.block.custom.logic.VocoReceptorLogic.ReceptorPosition;
 import space.anatomyuniverse.musavacca.block.custom.logic.VocoReceptorLogic;
+import space.anatomyuniverse.musavacca.block.custom.logic.VocoReceptorTarget;
 import space.anatomyuniverse.musavacca.block.entity.custom.VocoPostBlockEntity;
 import space.anatomyuniverse.musavacca.block.entity.custom.VocoTableBlockEntity;
 //? if >=1.21.11 {
@@ -53,6 +54,7 @@ public record VocoCameraSelectionPayload(BlockPos pos, int receptorId, float yaw
 
     public static void handle(VocoCameraSelectionPayload payload, IPayloadContext context) {
         if (!(context.player() instanceof ServerPlayer player)) return;
+        if (!Float.isFinite(payload.yawDegrees()) || !Float.isFinite(payload.pitchDegrees())) return;
         BlockPos pos = payload.pos();
         if (!player.level().hasChunkAt(pos)) return;
         if (player.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D) > 100.0D) return;
@@ -62,38 +64,26 @@ public record VocoCameraSelectionPayload(BlockPos pos, int receptorId, float yaw
         BlockState state = player.level().getBlockState(pos);
         BlockEntity blockEntity = player.level().getBlockEntity(pos);
         ReceptorPosition receptor = ReceptorPosition.byId(payload.receptorId());
-        if (state.getBlock() instanceof VocoPostBlock) {
+        int yaw = VocoReceptorLogic.clampYaw(Math.round(Mth.wrapDegrees(payload.yawDegrees())));
+        int pitch = VocoReceptorLogic.clampPitch(Math.round(payload.pitchDegrees()));
+        VocoReceptorTarget target = VocoReceptorTarget.of(blockEntity);
+        if (target != null) {
+            if (receptor != ReceptorPosition.NORTH_EAST || !VocoReceptorLogic.isReceptorLit(player.level(), pos, receptor)) return;
+            if (payload.resetToDefault()) target.reset(blockEntity);
+            else target.set(blockEntity, session.capturedTarget(), yaw, pitch);
+        } else if (state.getBlock() instanceof VocoPostBlock) {
             if (!(blockEntity instanceof VocoPostBlockEntity postBe)) return;
             receptor = VocoPostBlock.receptorPosition(state);
             if (receptor.id() != session.receptorId()) return;
             if (!VocoReceptorLogic.isReceptorLit(player.level(), pos, receptor)) return;
-            if (payload.resetToDefault()) {
-                postBe.resetCustomTarget();
-            } else {
-                postBe.setCustomTarget(
-                        session.capturedTarget(), normalizeYaw(payload.yawDegrees()), normalizePitch(payload.pitchDegrees()));
-            }
-            VocoReceptorLogic.playUiClick(player.level(), pos);
-            return;
-        }
-        if (!(state.getBlock() instanceof VocoTableBlock) || !(blockEntity instanceof VocoTableBlockEntity tableBe)) {
-            return;
-        }
-        if (!VocoReceptorLogic.isReceptorLit(player.level(), pos, receptor)) return;
-        if (payload.resetToDefault()) {
-            tableBe.resetCustomTarget(receptor);
+            if (payload.resetToDefault()) postBe.resetCustomTarget();
+            else postBe.setCustomTarget(session.capturedTarget(), yaw, pitch);
         } else {
-            tableBe.setCustomTarget(
-                    receptor, session.capturedTarget(), normalizeYaw(payload.yawDegrees()), normalizePitch(payload.pitchDegrees()));
+            if (!(state.getBlock() instanceof VocoTableBlock) || !(blockEntity instanceof VocoTableBlockEntity tableBe)) return;
+            if (!VocoReceptorLogic.isReceptorLit(player.level(), pos, receptor)) return;
+            if (payload.resetToDefault()) tableBe.resetCustomTarget(receptor);
+            else tableBe.setCustomTarget(receptor, session.capturedTarget(), yaw, pitch);
         }
         VocoReceptorLogic.playUiClick(player.level(), pos);
-    }
-
-    private static int normalizeYaw(float yawDegrees) {
-        return VocoReceptorLogic.clampYaw(Math.round(Mth.wrapDegrees(yawDegrees)));
-    }
-
-    private static int normalizePitch(float pitchDegrees) {
-        return VocoReceptorLogic.clampPitch(Math.round(pitchDegrees));
     }
 }

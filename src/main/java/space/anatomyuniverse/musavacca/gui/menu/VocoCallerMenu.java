@@ -20,7 +20,6 @@ public final class VocoCallerMenu extends VocoDialerMenu {
     public static final int ROW_COUNT = VocoCallerPhonebook.ROW_COUNT;
     private final String[] recentCalls = new String[ROW_COUNT];
     private final String[] savedNumbers = new String[ROW_COUNT];
-    private String pendingRecentCall;
     private final int phoneHex;
     private final int openingSlot;
     private final ItemStack openingPhoneReference;
@@ -124,11 +123,7 @@ public final class VocoCallerMenu extends VocoDialerMenu {
 
     @Override
     protected void onAddressDialed(Player player, int address) {
-        if (player.level().isClientSide()) {
-            this.pendingRecentCall = formatHex(address);
-        } else {
-            this.pushRecentCallToTop(address);
-        }
+        this.pushRecentCallToTop(address);
         super.onAddressDialed(player, address);
     }
 
@@ -140,12 +135,6 @@ public final class VocoCallerMenu extends VocoDialerMenu {
     @Override
     protected int teleportCost() {
         return EconomyConfig.vocoCallerTeleportCost();
-    }
-
-    public void commitPendingRecentCall() {
-        String pending = this.pendingRecentCall;
-        this.pendingRecentCall = null;
-        if (pending != null) this.pushRecentCallToTop(pending);
     }
 
     public void replaceCallState(int[] recent, int[] saved) {
@@ -179,16 +168,11 @@ public final class VocoCallerMenu extends VocoDialerMenu {
         removeAndCompact(this.recentCalls, row);
     }
 
-    private void pushRecentCallToTop(String hexCode) {
-        String normalized = normalizeHex(hexCode);
-        if (normalized == null) return;
-        removeAll(this.recentCalls, normalized);
-        for (int row = ROW_COUNT - 1; row > 0; row--) this.recentCalls[row] = this.recentCalls[row - 1];
-        this.recentCalls[0] = normalized;
-    }
-
     private void pushRecentCallToTop(int hexColor) {
-        this.pushRecentCallToTop(formatHex(hexColor));
+        String hexCode = formatHex(hexColor);
+        removeAll(this.recentCalls, hexCode);
+        for (int row = ROW_COUNT - 1; row > 0; row--) this.recentCalls[row] = this.recentCalls[row - 1];
+        this.recentCalls[0] = hexCode;
     }
 
     private boolean appendRecentCallIfSpace(String hexCode) {

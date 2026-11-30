@@ -128,7 +128,7 @@ public class SmallBananaPearlBlock extends FallingBlock implements IBlockExtensi
     }
 
     @Override
-    //? if >=1.21.9 {
+    //? if >=1.21.10 {
     /*public boolean onDestroyedByPlayer(
             BlockState state, Level level, BlockPos pos, Player player, ItemStack toolStack, boolean willHarvest, FluidState fluid) {
     *///?} else {
@@ -141,7 +141,7 @@ public class SmallBananaPearlBlock extends FallingBlock implements IBlockExtensi
         int amount = state.getValue(SMALL_PEARL_AMOUNT);
         if (amount > 1) {
             if (!level.isClientSide() && willHarvest) {
-                //? if >=1.21.9 {
+                //? if >=1.21.10 {
                 /*ItemStack effectiveTool = toolStack;
                 *///?} else {
                 ItemStack effectiveTool = player == null ? ItemStack.EMPTY : player.getMainHandItem();

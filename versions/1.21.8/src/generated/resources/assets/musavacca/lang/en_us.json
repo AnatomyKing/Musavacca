@@ -105,5 +105,11 @@
   "item.musavacca.voco_charged_table_south_west": "Voco Charged Table South West",
   "item.musavacca.voco_charged_table_west": "Voco Charged Table West",
   "item.musavacca.voco_table": "Voco Table",
-  "itemGroup.musavacca.musavacca_tab": "Musavacca"
+  "itemGroup.musavacca.musavacca_tab": "Musavacca",
+  "message.musavacca.arrival_blocked": "No safe arrival space.",
+  "message.musavacca.destination_unavailable": "Destination for #%s is unavailable.",
+  "message.musavacca.hex_occupied": "HEX #%s is already in use.",
+  "message.musavacca.sim_inactive": "SIM card inactive.",
+  "message.musavacca.sim_owner_required": "Only the registered SIM owner can remove it.",
+  "message.musavacca.sim_required": "SIM card required."
 }

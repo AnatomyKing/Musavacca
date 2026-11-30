@@ -94,7 +94,7 @@ public class PearlPortalBlock extends Block implements Portal, EntityBlock {
 
     @Override
     protected RenderShape getRenderShape(BlockState state) {
-        return RenderShape.MODEL;
+        return RenderShape.INVISIBLE;
     }
 
     @Override
@@ -142,10 +142,10 @@ public class PearlPortalBlock extends Block implements Portal, EntityBlock {
     }
 
     @Override
-    //? if >=1.21.9 {
+    //? if >=1.21.10 {
     /*protected void entityInside(
             BlockState state, Level level, BlockPos pos, Entity entity, InsideBlockEffectApplier effectApplier, boolean intersects) {
-    *///?} else if >=1.21.5 <1.21.9 {
+    *///?} else if >=1.21.5 <1.21.10 {
     protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity, InsideBlockEffectApplier effectApplier) {
     //?} else {
     /*protected void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
@@ -230,6 +230,8 @@ public class PearlPortalBlock extends Block implements Portal, EntityBlock {
         if (!(level.getBlockEntity(pos) instanceof PearlPortalBlockEntity pearlPortalBe) || !pearlPortalBe.isValidPortalTile()) {
             return;
         }
+        var particle = ModParticleTypes.glyph(pearlPortalBe.getGlyph());
+        if (particle == null) return;
         if (random.nextFloat() > 0.35F) return;
         Direction.Axis axis = state.getValue(AXIS);
         double x = pos.getX() + random.nextDouble();
@@ -253,7 +255,7 @@ public class PearlPortalBlock extends Block implements Portal, EntityBlock {
                 dy = random.nextFloat() * 2.0F * side;
             }
         }
-        level.addParticle(ModParticleTypes.PEARL_G.get(), x, y, z, dx, dy, dz);
+        level.addParticle(particle, x, y, z, dx, dy, dz);
     }
 
     @Override

@@ -21,6 +21,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.BundleContents;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import space.anatomyuniverse.musavacca.MusaMessages;
 import space.anatomyuniverse.musavacca.gui.menu.VocoCallerMenu;
 import space.anatomyuniverse.musavacca.teleport.HexTeleportDirectory;
 import space.anatomyuniverse.musavacca.vococaller.VocoCallerBundleTooltip;
@@ -77,8 +78,7 @@ public class OpenVocoCallerItem extends BundleItem {
             return;
         }
         if (!(sim.getItem() instanceof SimCardItem)) return;
-        ItemStack storedSim = sim.copy();
-        storedSim.setCount(1);
+        ItemStack storedSim = sim.copyWithCount(1);
         //? if >=26.1 {
         /*phone.set(DataComponents.BUNDLE_CONTENTS, new BundleContents(List.of(ItemStackTemplate.fromNonEmptyStack(storedSim))));
         *///?} else {
@@ -140,8 +140,7 @@ public class OpenVocoCallerItem extends BundleItem {
         ItemStack currentSim = getSim(phone);
         if (!carried.isEmpty()) {
             if (!canInsert(action, carried, currentSim)) return false;
-            ItemStack insertingSim = carried.copy();
-            insertingSim.setCount(1);
+            ItemStack insertingSim = carried.copyWithCount(1);
             if (player.level().isClientSide()) return super.overrideOtherStackedOnMe(phone, carried, slot, action, player, carriedAccess);
             if (!(player instanceof ServerPlayer serverPlayer) || !activateForInsert(serverPlayer, insertingSim)) {
                 return true;
@@ -156,7 +155,7 @@ public class OpenVocoCallerItem extends BundleItem {
         if (!player.level().isClientSide()
                 && player instanceof ServerPlayer serverPlayer
                 && !VocoCallerNetwork.canEject(serverPlayer, currentSim)) {
-            denyEject(serverPlayer);
+            MusaMessages.simOwnerRequired(serverPlayer);
             return true;
         }
         boolean handled = super.overrideOtherStackedOnMe(phone, carried, slot, action, player, carriedAccess);
@@ -172,8 +171,7 @@ public class OpenVocoCallerItem extends BundleItem {
         ItemStack slotStack = slot.getItem();
         if (!slotStack.isEmpty()) {
             if (!canInsert(action, slotStack, currentSim)) return false;
-            ItemStack insertingSim = slotStack.copy();
-            insertingSim.setCount(1);
+            ItemStack insertingSim = slotStack.copyWithCount(1);
             if (player.level().isClientSide()) return super.overrideStackedOnOther(phone, slot, action, player);
             if (!(player instanceof ServerPlayer serverPlayer) || !activateForInsert(serverPlayer, insertingSim)) {
                 return true;
@@ -188,7 +186,7 @@ public class OpenVocoCallerItem extends BundleItem {
         if (!player.level().isClientSide()
                 && player instanceof ServerPlayer serverPlayer
                 && !VocoCallerNetwork.canEject(serverPlayer, currentSim)) {
-            denyEject(serverPlayer);
+            MusaMessages.simOwnerRequired(serverPlayer);
             return true;
         }
         boolean handled = super.overrideStackedOnOther(phone, slot, action, player);
@@ -217,16 +215,12 @@ public class OpenVocoCallerItem extends BundleItem {
         if (level.isClientSide() || !(player instanceof ServerPlayer serverPlayer)) return;
         ItemStack sim = getSim(phone);
         if (sim.isEmpty()) {
-            sendOverlay(serverPlayer, "Insert a SIM card first.");
+            MusaMessages.simRequired(serverPlayer);
             return;
         }
         int hex = getSimHex(phone);
-        if (hex < 0) {
-            sendOverlay(serverPlayer, "This SIM card does not have a Voco hex code.");
-            return;
-        }
-        if (!VocoCallerNetwork.isActive(level.getServer(), hex)) {
-            sendOverlay(serverPlayer, "This SIM card is not active on the Voco network.");
+        if (hex < 0 || !VocoCallerNetwork.isActive(level.getServer(), hex)) {
+            MusaMessages.simInactive(serverPlayer);
             return;
         }
         VocoCallerMenu.open(serverPlayer, phone);
@@ -240,23 +234,9 @@ public class OpenVocoCallerItem extends BundleItem {
         int hex = SimCardItem.getStoredHexOrFallback(sim, 0);
         HexTeleportDirectory.Result result = VocoCallerNetwork.activate(player, sim);
         if (result == HexTeleportDirectory.Result.REGISTERED) return true;
-        sendOverlay(
-                player,
-                result == HexTeleportDirectory.Result.HEX_OCCUPIED
-                        ? "Voco address #" + HexTeleportDirectory.toHex(hex) + " is already reserved."
-                        : "This SIM card cannot be activated.");
+        if (result == HexTeleportDirectory.Result.HEX_OCCUPIED || result == HexTeleportDirectory.Result.ALREADY_REGISTERED) {
+            MusaMessages.hexOccupied(player, hex);
+        }
         return false;
-    }
-
-    private static void denyEject(ServerPlayer player) {
-        sendOverlay(player, "Only this SIM's registered owner can remove it.");
-    }
-
-    private static void sendOverlay(ServerPlayer player, String message) {
-        //? if >=26.1 {
-        /*player.sendOverlayMessage(Component.literal(message));
-        *///?} else {
-        player.displayClientMessage(Component.literal(message), true);
-        //?}
     }
 }

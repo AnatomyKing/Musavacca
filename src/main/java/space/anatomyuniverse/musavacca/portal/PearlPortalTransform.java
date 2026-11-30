@@ -2,6 +2,7 @@ package space.anatomyuniverse.musavacca.portal;
 
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Optional;
@@ -106,6 +107,24 @@ public final class PearlPortalTransform {
                 playableLook(sourceShape, targetShape, targetBasis, targetPos, transformedLook, localLook, lookRightSign, exitSide);
         float finalXRot = (sourceShape.isFlat() || targetShape.isFlat()) ? clampPitch(entity.getXRot()) : pitchFromLook(playableLook);
         return new Result(targetPos, targetDelta, yawFromLook(playableLook), finalXRot);
+    }
+
+    public static Result calculateArrival(Entity entity, PearlPortalFrame.Shape shape) {
+        TransformBasis basis = basisOf(shape);
+        double halfWidth = Math.max(0.0D, entity.getBbWidth() * 0.5D);
+        double clearance = exitClearanceFor(shape, 1, halfWidth);
+        if (shape.isFlat() && !shape.exitsUp()) clearance += entity.getDimensions(Pose.STANDING).height();
+        Vec3 position = basis.worldPosition(
+                basis.rightSize() * 0.5D, shape.isFlat() ? basis.upSize() * 0.5D : 0.0D, clearance, shape.axis());
+        Vec3 movement = Vec3.ZERO;
+        Vec3 look = basis.frontVector();
+        if (shape.isFlat()) {
+            look = flatAnchorDirectionVector(shape, position);
+            if (shape.exitsUp()) {
+                movement = makeFlatUpAnchorLaunchVelocity(shape, basis, position, new LocalVector(0, 0, 0), Vec3.ZERO, 1);
+            }
+        }
+        return new Result(position, movement, yawFromLook(look), clampPitch(entity.getXRot()));
     }
 
     private static Vec3 makeFlatUpAnchorLaunchVelocity(

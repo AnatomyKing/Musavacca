@@ -1,6 +1,9 @@
 package space.anatomyuniverse.musavacca.basuke.eating;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -9,6 +12,7 @@ import org.jetbrains.annotations.Nullable;
 import space.anatomyuniverse.musavacca.basuke.craft.VocoTableCrafting;
 import space.anatomyuniverse.musavacca.basuke.craft.VocoTableCraftingRecipes.Recipe;
 import space.anatomyuniverse.musavacca.basuke.summon.BasukeVocoCalling;
+import space.anatomyuniverse.musavacca.block.custom.logic.GlinsterLogic;
 import space.anatomyuniverse.musavacca.entity.mob.basuke.Basuke;
 
 public final class VocoTableEatingLogic {
@@ -39,18 +43,24 @@ public final class VocoTableEatingLogic {
         BasukeVocoCalling.stampGivingPlayer(heldStack, player.getUUID());
     }
 
+    public static void playCompletionEffects(ServerLevel level, BlockPos tablePos) {
+        GlinsterLogic.burst(level, tablePos);
+        double x = tablePos.getX() + 0.5D;
+        double y = tablePos.getY() + 1.20D;
+        double z = tablePos.getZ() + 0.5D;
+        level.playSound(null, x, y, z, SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.BLOCKS, 0.85F, 1.35F);
+        level.playSound(null, x, y, z, SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.BLOCKS, 0.65F, 1.65F);
+    }
+
     public interface Action {
-        int eatingTimeTicks();
+        default int eatingTimeTicks() {
+            return DEFAULT_EATING_TIME_TICKS;
+        }
 
         boolean complete(Basuke basuke, ServerLevel level, ItemStack heldStack);
     }
 
     private record CraftingAction(@NotNull Recipe recipe) implements Action {
-        @Override
-        public int eatingTimeTicks() {
-            return DEFAULT_EATING_TIME_TICKS;
-        }
-
         @Override
         public boolean complete(Basuke basuke, ServerLevel level, ItemStack heldStack) {
             return VocoTableCrafting.completeActiveRecipe(basuke, level, heldStack, this.recipe);
@@ -58,11 +68,6 @@ public final class VocoTableEatingLogic {
     }
 
     private record CallingAction(@NotNull BasukeVocoCalling.ActiveCalling activeCalling) implements Action {
-        @Override
-        public int eatingTimeTicks() {
-            return BasukeVocoCalling.EATING_TIME_TICKS;
-        }
-
         @Override
         public boolean complete(Basuke basuke, ServerLevel level, ItemStack heldStack) {
             return BasukeVocoCalling.completeActiveCalling(basuke, level, heldStack, this.activeCalling);

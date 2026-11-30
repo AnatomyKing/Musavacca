@@ -74,7 +74,7 @@ public abstract class PearlFlameBlock extends Block implements PearlCopycatBlock
 
     @Override
     protected RenderShape getRenderShape(BlockState state) {
-        return RenderShape.MODEL;
+        return RenderShape.INVISIBLE;
     }
 
     @Override
