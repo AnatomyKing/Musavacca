@@ -160,10 +160,6 @@ public final class HexTeleportDirectory extends SavedData {
         }
 
         //?}
-        public Endpoint moved(String newDimension, BlockPos newPos) {
-            return new Endpoint(this.deviceId, this.slotId, this.kind, this.hexColor, newDimension, newPos.immutable(), this.pending);
-        }
-
         public Endpoint queued(boolean value) {
             return new Endpoint(this.deviceId, this.slotId, this.kind, this.hexColor, this.dimension, this.ownerPos, value);
         }
@@ -313,30 +309,29 @@ public final class HexTeleportDirectory extends SavedData {
     }
 
     private void putRaw(Endpoint endpoint) {
-        this.claims.put(endpoint.key(), endpoint);
-        this.keysByEndpointId.put(endpoint.endpointId(), endpoint.key());
-        this.keysByDevice.computeIfAbsent(endpoint.deviceId(), ignored -> new ArrayList<>()).add(endpoint.key());
+        EndpointKey key = endpoint.key();
+        this.claims.put(key, endpoint);
+        this.keysByEndpointId.put(endpoint.endpointId(), key);
+        this.keysByDevice.computeIfAbsent(endpoint.deviceId(), ignored -> new ArrayList<>()).add(key);
         (endpoint.pending() ? this.pendingByHex : this.activeByHex)
                 .computeIfAbsent(endpoint.hexColor(), ignored -> new ArrayList<>())
-                .add(endpoint.key());
+                .add(key);
     }
 
     private Endpoint removeRaw(EndpointKey key) {
         Endpoint old = this.claims.remove(key);
         if (old == null) return null;
         this.keysByEndpointId.remove(old.endpointId());
-        ArrayList<EndpointKey> deviceKeys = this.keysByDevice.get(old.deviceId());
-        if (deviceKeys != null) {
-            deviceKeys.remove(key);
-            if (deviceKeys.isEmpty()) this.keysByDevice.remove(old.deviceId());
-        }
-        Map<Integer, ArrayList<EndpointKey>> index = old.pending() ? this.pendingByHex : this.activeByHex;
-        ArrayList<EndpointKey> keys = index.get(old.hexColor());
-        if (keys != null) {
-            keys.remove(key);
-            if (keys.isEmpty()) index.remove(old.hexColor());
-        }
+        removeIndexKey(this.keysByDevice, old.deviceId(), key);
+        removeIndexKey(old.pending() ? this.pendingByHex : this.activeByHex, old.hexColor(), key);
         return old;
+    }
+
+    private static <K> void removeIndexKey(Map<K, ArrayList<EndpointKey>> index, K value, EndpointKey key) {
+        ArrayList<EndpointKey> keys = index.get(value);
+        if (keys == null) return;
+        keys.remove(key);
+        if (keys.isEmpty()) index.remove(value);
     }
 
     private void replace(Endpoint endpoint) {

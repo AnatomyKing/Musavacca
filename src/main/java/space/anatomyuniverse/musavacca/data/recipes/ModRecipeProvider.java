@@ -15,6 +15,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import org.jetbrains.annotations.NotNull;
+import space.anatomyuniverse.musavacca.MusaCore;
 import space.anatomyuniverse.musavacca.block.ModBlocks;
 import space.anatomyuniverse.musavacca.item.ModItems;
 import space.anatomyuniverse.musavacca.item.PearlIgniter;
@@ -22,7 +23,6 @@ import space.anatomyuniverse.musavacca.item.PearlIgniter;
 import java.util.concurrent.CompletableFuture;
 
 public final class ModRecipeProvider extends RecipeProvider {
-    public static final String MOD_ID = "musavacca";
     //? if >=1.21.2 {
     private final HolderLookup.Provider registries;
     //?} else {
@@ -76,7 +76,7 @@ public final class ModRecipeProvider extends RecipeProvider {
 
         @Override
         public String getName() {
-            return MOD_ID + " recipes";
+            return MusaCore.MOD_ID + " recipes";
         }
     }
     //?}
@@ -93,8 +93,15 @@ public final class ModRecipeProvider extends RecipeProvider {
                 return has(tag);
             }
         };
-        final RecipeDSL dsl = new RecipeDSL(output, MOD_ID, unlocker, registries);
+        final RecipeDSL dsl = new RecipeDSL(output, MusaCore.MOD_ID, unlocker, registries);
 
+        pearlRecipes(dsl);
+        woodRecipes(dsl);
+        vocoRecipes(dsl);
+        potassiumRecipes(dsl);
+    }
+
+    private static void pearlRecipes(RecipeDSL dsl) {
         dsl.shapelessCountFamily(RecipeCategory.MISC)
                 .step(ModItems.SMALL_BANANA_PEARL.get(), 1, ModItems.PEARL_DUST.get(), 4)
                 .step(ModItems.SMALL_BANANA_PEARL.get(), 4, ModItems.BANANA_PEARL.get(), 1)
@@ -170,6 +177,18 @@ public final class ModRecipeProvider extends RecipeProvider {
         });
         *///?}
 
+        dsl.shapeless(RecipeCategory.MISC, ModItems.BANANA_PELLIS_BUNDLE.get(), 1)
+                .requiresCount(ModItems.BANANA_PELLIS.get(), 4)
+                .unlockedByHas(ModItems.BANANA_PELLIS.get())
+                .save("misc/banana_pellis_bundle");
+
+        dsl.shapeless(RecipeCategory.MISC, PearlIgniter.recipeResult())
+                .requires(Items.FLINT, ModItems.BANANA_PEARL.get())
+                .unlockedByHas(Items.FLINT, ModItems.BANANA_PEARL.get())
+                .save("misc/flint_and_pearl");
+    }
+
+    private static void woodRecipes(RecipeDSL dsl) {
         dsl.shapeless(RecipeCategory.BUILDING_BLOCKS, ModBlocks.MUSAVACCA_PLANKS.get(), 4)
                 .requires(Ingredient.of(ModBlocks.MUSAVACCA_STEM.get(), ModBlocks.STRIPPED_MUSAVACCA_STEM.get(),
                         ModBlocks.EXUDATED_STRIPPED_MUSAVACCA_STEM.get()))
@@ -191,18 +210,6 @@ public final class ModRecipeProvider extends RecipeProvider {
                 .define('p', ModBlocks.MUSAVACCA_PLANKS.get())
                 .unlockedByHas(ModBlocks.MUSAVACCA_PLANKS.get())
                 .save("blocks/musavacca_boat");
-
-        dsl.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.INACTIVE_VOCO_CALLER, 1)
-                .pattern("ss ")
-                .pattern("gp ")
-                .pattern("bpd")
-                .define('s', ModBlocks.MUSAVACCA_SLAB.get())
-                .define('p', ModBlocks.MUSAVACCA_PLANKS.get())
-                .define('g', Items.GLASS_PANE)
-                .define('b', ModItems.BIG_BANANA_PEARL.get())
-                .define('d', ModItems.BANANA_PEARL_DUST.get())
-                .unlockedByHas(ModItems.BIG_BANANA_PEARL.get())
-                .save("blocks/musavacca_phone");
 
         dsl.shaped(RecipeCategory.REDSTONE, ModItems.MUSAVACCA_DOOR.get(), 3)
                 .pattern("pp")
@@ -236,42 +243,6 @@ public final class ModRecipeProvider extends RecipeProvider {
                 .unlockedByHas(ModItems.BIG_BANANA_PEARL.get())
                 .save("blocks/gilded_musavacca_planks");
 
-        dsl.shapeless(RecipeCategory.MISC, ModItems.BANANA_PELLIS_BUNDLE.get(), 1)
-                .requiresCount(ModItems.BANANA_PELLIS.get(), 4)
-                .unlockedByHas(ModItems.BANANA_PELLIS.get())
-                .save("misc/banana_pellis_bundle");
-
-        dsl.shapeless(RecipeCategory.MISC, PearlIgniter.recipeResult())
-                .requires(Items.FLINT, ModItems.BANANA_PEARL.get())
-                .unlockedByHas(Items.FLINT, ModItems.BANANA_PEARL.get())
-                .save("misc/flint_and_pearl");
-
-        dsl.shaped(RecipeCategory.BUILDING_BLOCKS, ModBlocks.VOCO_POST.get(), 1)
-                .pattern("s")
-                .pattern("f")
-                .pattern("s")
-                .define('s', ModBlocks.MUSAVACCA_SLAB.get())
-                .define('f', ModBlocks.MUSAVACCA_FENCE.get())
-                .unlockedByHas(ModBlocks.MUSAVACCA_SLAB.get(), ModBlocks.MUSAVACCA_FENCE.get())
-                .save("blocks/voco_post");
-
-        dsl.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.VOCO_TABLE.get(), 1)
-                .pattern("p p")
-                .pattern(" m ")
-                .pattern("p p")
-                .define('p', ModBlocks.VOCO_POST.get())
-                .define('m', ModBlocks.MUSAVACCA_PLANKS.get())
-                .unlockedByHas(ModBlocks.VOCO_POST.get(), ModBlocks.MUSAVACCA_PLANKS.get())
-                .save("blocks/voco_table");
-
-        dsl.shapelessCounts(RecipeCategory.MISC, ModItems.BANAZO_GUSMA_LUMPA_GOOP.get(), 1, ModItems.MUSAVACCA_EXUDATE.get(), 4, ModItems.BANANA_PELLIS.get(), 4)
-                .unlockedByHas(ModItems.MUSAVACCA_EXUDATE.get(), ModItems.BANANA_PELLIS.get())
-                .save("misc/banazo_gusma_lumpa_goop");
-
-        dsl.shapelessCounts(RecipeCategory.MISC, ModItems.POTASSIUM_INGOT.get(), 1, ModItems.BANAZO_GUSMA_LUMPA_GOOP.get(), 4, ModItems.VACACA.get(), 4)
-                .unlockedByHas(ModItems.BANAZO_GUSMA_LUMPA_GOOP.get(), ModItems.VACACA.get())
-                .save("misc/potassium_ingot");
-
         dsl.shaped(RecipeCategory.BUILDING_BLOCKS, ModBlocks.MUSAVACCA_SLAB.get(), 6)
                 .pattern("ppp")
                 .define('p', ModBlocks.MUSAVACCA_PLANKS.get())
@@ -292,70 +263,80 @@ public final class ModRecipeProvider extends RecipeProvider {
                 .define('s', Items.STICK)
                 .unlockedByHas(ModBlocks.MUSAVACCA_PLANKS.get(), Items.STICK)
                 .save("blocks/musavacca_fence");
+    }
 
-        dsl.transform().of(Ingredient.of(ModItems.POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get()), Ingredient.of(Items.DIAMOND_SWORD),
-                Ingredient.of(ModItems.POTASSIUM_INGOT.get()), RecipeCategory.COMBAT, ModItems.POTASSIUM_SWORD.get())
-                .unlocksHas(ModItems.POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get(), ModItems.POTASSIUM_INGOT.get())
-                .save("smithing/potassium_sword_upgrade");
+    private static void vocoRecipes(RecipeDSL dsl) {
+        dsl.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.INACTIVE_VOCO_CALLER, 1)
+                .pattern("ss ")
+                .pattern("gp ")
+                .pattern("bpd")
+                .define('s', ModBlocks.MUSAVACCA_SLAB.get())
+                .define('p', ModBlocks.MUSAVACCA_PLANKS.get())
+                .define('g', Items.GLASS_PANE)
+                .define('b', ModItems.BIG_BANANA_PEARL.get())
+                .define('d', ModItems.BANANA_PEARL_DUST.get())
+                .unlockedByHas(ModItems.BIG_BANANA_PEARL.get())
+                .save("blocks/musavacca_phone");
 
-        dsl.transform().of(Ingredient.of(ModItems.POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get()), Ingredient.of(Items.DIAMOND_PICKAXE),
-                Ingredient.of(ModItems.POTASSIUM_INGOT.get()), RecipeCategory.TOOLS, ModItems.POTASSIUM_PICKAXE.get())
-                .unlocksHas(ModItems.POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get(), ModItems.POTASSIUM_INGOT.get())
-                .save("smithing/potassium_pickaxe_upgrade");
+        dsl.shaped(RecipeCategory.BUILDING_BLOCKS, ModBlocks.VOCO_POST.get(), 1)
+                .pattern("s")
+                .pattern("f")
+                .pattern("s")
+                .define('s', ModBlocks.MUSAVACCA_SLAB.get())
+                .define('f', ModBlocks.MUSAVACCA_FENCE.get())
+                .unlockedByHas(ModBlocks.MUSAVACCA_SLAB.get(), ModBlocks.MUSAVACCA_FENCE.get())
+                .save("blocks/voco_post");
 
-        dsl.transform().of(Ingredient.of(ModItems.POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get()), Ingredient.of(Items.DIAMOND_AXE),
-                Ingredient.of(ModItems.POTASSIUM_INGOT.get()), RecipeCategory.TOOLS, ModItems.POTASSIUM_AXE.get())
-                .unlocksHas(ModItems.POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get(), ModItems.POTASSIUM_INGOT.get())
-                .save("smithing/potassium_axe_upgrade");
+        dsl.shaped(RecipeCategory.BUILDING_BLOCKS, ModItems.VOCO_TABLE.get(), 1)
+                .pattern("p p")
+                .pattern(" m ")
+                .pattern("p p")
+                .define('p', ModBlocks.VOCO_POST.get())
+                .define('m', ModBlocks.MUSAVACCA_PLANKS.get())
+                .unlockedByHas(ModBlocks.VOCO_POST.get(), ModBlocks.MUSAVACCA_PLANKS.get())
+                .save("blocks/voco_table");
+    }
 
-        dsl.transform().of(Ingredient.of(ModItems.POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get()), Ingredient.of(Items.DIAMOND_SHOVEL),
-                Ingredient.of(ModItems.POTASSIUM_INGOT.get()), RecipeCategory.TOOLS, ModItems.POTASSIUM_SHOVEL.get())
-                .unlocksHas(ModItems.POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get(), ModItems.POTASSIUM_INGOT.get())
-                .save("smithing/potassium_shovel_upgrade");
+    private static void potassiumRecipes(RecipeDSL dsl) {
+        dsl.shapelessCounts(RecipeCategory.MISC, ModItems.BANAZO_GUSMA_LUMPA_GOOP.get(), 1, ModItems.MUSAVACCA_EXUDATE.get(), 4, ModItems.BANANA_PELLIS.get(), 4)
+                .unlockedByHas(ModItems.MUSAVACCA_EXUDATE.get(), ModItems.BANANA_PELLIS.get())
+                .save("misc/banazo_gusma_lumpa_goop");
 
-        dsl.transform().of(Ingredient.of(ModItems.POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get()), Ingredient.of(Items.DIAMOND_HOE),
-                Ingredient.of(ModItems.POTASSIUM_INGOT.get()), RecipeCategory.TOOLS, ModItems.POTASSIUM_HOE.get())
-                .unlocksHas(ModItems.POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get(), ModItems.POTASSIUM_INGOT.get())
-                .save("smithing/potassium_hoe_upgrade");
+        dsl.shapelessCounts(RecipeCategory.MISC, ModItems.POTASSIUM_INGOT.get(), 1, ModItems.BANAZO_GUSMA_LUMPA_GOOP.get(), 4, ModItems.VACACA.get(), 4)
+                .unlockedByHas(ModItems.BANAZO_GUSMA_LUMPA_GOOP.get(), ModItems.VACACA.get())
+                .save("misc/potassium_ingot");
 
-        dsl.transform().of(Ingredient.of(ModItems.POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get()), Ingredient.of(Items.DIAMOND_HELMET),
-                Ingredient.of(ModItems.POTASSIUM_INGOT.get()), RecipeCategory.COMBAT, ModItems.POTASSIUM_HELMET.get())
-                .unlocksHas(ModItems.POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get(), ModItems.POTASSIUM_INGOT.get())
-                .save("smithing/potassium_helmet_upgrade");
+        potassiumUpgrade(dsl, RecipeCategory.COMBAT, Items.DIAMOND_SWORD, ModItems.POTASSIUM_SWORD.get());
+        potassiumUpgrade(dsl, RecipeCategory.TOOLS, Items.DIAMOND_PICKAXE, ModItems.POTASSIUM_PICKAXE.get());
+        potassiumUpgrade(dsl, RecipeCategory.TOOLS, Items.DIAMOND_AXE, ModItems.POTASSIUM_AXE.get());
+        potassiumUpgrade(dsl, RecipeCategory.TOOLS, Items.DIAMOND_SHOVEL, ModItems.POTASSIUM_SHOVEL.get());
+        potassiumUpgrade(dsl, RecipeCategory.TOOLS, Items.DIAMOND_HOE, ModItems.POTASSIUM_HOE.get());
+        potassiumUpgrade(dsl, RecipeCategory.COMBAT, Items.DIAMOND_HELMET, ModItems.POTASSIUM_HELMET.get());
+        potassiumUpgrade(dsl, RecipeCategory.COMBAT, Items.DIAMOND_CHESTPLATE, ModItems.POTASSIUM_CHESTPLATE.get());
+        potassiumUpgrade(dsl, RecipeCategory.COMBAT, Items.DIAMOND_LEGGINGS, ModItems.POTASSIUM_LEGGINGS.get());
+        potassiumUpgrade(dsl, RecipeCategory.COMBAT, Items.DIAMOND_BOOTS, ModItems.POTASSIUM_BOOTS.get());
 
-        dsl.transform().of(Ingredient.of(ModItems.POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get()), Ingredient.of(Items.DIAMOND_CHESTPLATE),
-                Ingredient.of(ModItems.POTASSIUM_INGOT.get()), RecipeCategory.COMBAT, ModItems.POTASSIUM_CHESTPLATE.get())
-                .unlocksHas(ModItems.POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get(), ModItems.POTASSIUM_INGOT.get())
-                .save("smithing/potassium_chestplate_upgrade");
+        duplicateTemplate(dsl, ModItems.POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get());
+        duplicateTemplate(dsl, ModItems.FRACTURED_POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get());
+    }
 
-        dsl.transform().of(Ingredient.of(ModItems.POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get()), Ingredient.of(Items.DIAMOND_LEGGINGS),
-                Ingredient.of(ModItems.POTASSIUM_INGOT.get()), RecipeCategory.COMBAT, ModItems.POTASSIUM_LEGGINGS.get())
-                .unlocksHas(ModItems.POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get(), ModItems.POTASSIUM_INGOT.get())
-                .save("smithing/potassium_leggings_upgrade");
+    private static void potassiumUpgrade(RecipeDSL dsl, RecipeCategory category, Item base, Item result) {
+        Item template = ModItems.POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get();
+        Item addition = ModItems.POTASSIUM_INGOT.get();
+        dsl.transform().of(template, base, addition, category, result)
+                .unlocksHas(template, addition)
+                .save("smithing/" + RecipeDSL.keyOf(result) + "_upgrade");
+    }
 
-        dsl.transform().of(Ingredient.of(ModItems.POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get()), Ingredient.of(Items.DIAMOND_BOOTS),
-                Ingredient.of(ModItems.POTASSIUM_INGOT.get()), RecipeCategory.COMBAT, ModItems.POTASSIUM_BOOTS.get())
-                .unlocksHas(ModItems.POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get(), ModItems.POTASSIUM_INGOT.get())
-                .save("smithing/potassium_boots_upgrade");
-
-        dsl.shaped(RecipeCategory.MISC, ModItems.POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get(), 2)
+    private static void duplicateTemplate(RecipeDSL dsl, Item template) {
+        dsl.shaped(RecipeCategory.MISC, template, 2)
                 .pattern("xAx")
                 .pattern("xPx")
                 .pattern("xxx")
                 .define('x', Items.DIAMOND)
-                .define('A', ModItems.POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get())
+                .define('A', template)
                 .define('P', ModBlocks.MUSAVACCA_PLANKS.get())
-                .unlockedByHas(ModItems.POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get(), Items.DIAMOND, ModBlocks.MUSAVACCA_PLANKS.get())
-                .save("smithing/potassium_upgrade_smithing_template_duplication");
-
-        dsl.shaped(RecipeCategory.MISC, ModItems.FRACTURED_POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get(), 2)
-                .pattern("xAx")
-                .pattern("xPx")
-                .pattern("xxx")
-                .define('x', Items.DIAMOND)
-                .define('A', ModItems.FRACTURED_POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get())
-                .define('P', ModBlocks.MUSAVACCA_PLANKS.get())
-                .unlockedByHas(ModItems.FRACTURED_POTASSIUM_UPGRADE_SMITHING_TEMPLATE.get(), Items.DIAMOND, ModBlocks.MUSAVACCA_PLANKS.get())
-                .save("smithing/fractured_potassium_upgrade_smithing_template_duplication");
+                .unlockedByHas(template, Items.DIAMOND, ModBlocks.MUSAVACCA_PLANKS.get())
+                .save("smithing/" + RecipeDSL.keyOf(template) + "_duplication");
     }
 }

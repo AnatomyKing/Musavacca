@@ -2,7 +2,6 @@ package space.anatomyuniverse.musavacca.data.recipes;
 
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.level.block.Block;
 import net.neoforged.neoforge.common.conditions.ModLoadedCondition;
 
 import java.util.Objects;
@@ -43,11 +42,6 @@ public final class CompatRecipeDSL extends RecipeDSL {
     public Item item(String path) {
         var id = compatId(path);
         return BuiltInRegistries.ITEM.getOptional(id).orElseThrow(() -> missing("item", id));
-    }
-
-    public Block block(String path) {
-        var id = compatId(path);
-        return BuiltInRegistries.BLOCK.getOptional(id).orElseThrow(() -> missing("block", id));
     }
 
     private static String requireModId(String modId) {

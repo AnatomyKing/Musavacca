@@ -68,11 +68,6 @@ public final class ShapelessCrafting {
         return this;
     }
 
-    public ShapelessCrafting group(String group) {
-        this.builder.group(group);
-        return this;
-    }
-
     public ShapelessCrafting unlockedByHas(ItemLike... items) {
         for (ItemLike item : items) {
             this.builder.unlockedBy(RecipeDSL.hasName(item), this.dsl.unlocker().item(item));

@@ -7,9 +7,9 @@
 	},
 	"elements": [
 		{
-			"from": [-0.02, 14, 11],
-			"to": [3.02, 16, 15],
-			"rotation": {"angle": 0, "axis": "y", "origin": [0, 15, 10]},
+			"from": [-0.02, 15, 11],
+			"to": [3.02, 17, 15],
+			"rotation": {"angle": 0, "axis": "y", "origin": [0, 16, 10]},
 			"faces": {
 				"east": {"uv": [11, 0, 15, 2], "texture": "#bottom"},
 				"west": {"uv": [11, 0, 15, 2], "texture": "#bottom"}

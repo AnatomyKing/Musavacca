@@ -26,6 +26,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.storage.loot.LootPool;
 import net.minecraft.world.level.storage.loot.LootTable;
@@ -91,6 +93,26 @@ public final class ModBlockLootProvider extends BlockLootSubProvider {
         this.add(ModBlocks.PEARL_CAMPFIRE.get(), LootTable.lootTable());
         silkTouchMusavaccaEggByAge(ModBlocks.MUSAVACCA_EGG.get());
         lophaFlowerDrops(ModBlocks.HEX_BLOCK.get());
+        for (Block imbued : ModBlocks.imbuedBlocks().toList()) {
+            var drop = LootItem.lootTableItem(ModBlocks.IMBUED_BLOCK.get())
+                    .apply(copyHexColorFromBlockEntity().include(ModDataComponents.ORIGINAL_STATE.get()));
+            if (imbued == ModBlocks.IMBUED_SLAB.get()) {
+                var doubled = matchesBlockState(imbued, StatePropertiesPredicate.Builder.properties()
+                        .hasProperty(SlabBlock.TYPE, SlabType.DOUBLE));
+                //? if >=26.3 {
+                /*drop.apply(SetItemCountFunction.setCount(Holder.direct(new ConstantValue(2))).when(doubled));
+                *///?} else {
+                drop.apply(SetItemCountFunction.setCount(ConstantValue.exactly(2)).when(doubled));
+                //?}
+            }
+            this.add(imbued, LootTable.lootTable().withPool(LootPool.lootPool()
+                    //? if >=26.3 {
+                    /*.setRolls(Holder.direct(new ConstantValue(1)))
+                    *///?} else {
+                    .setRolls(ConstantValue.exactly(1.0F))
+                    //?}
+                    .add(this.applyExplosionCondition(imbued, drop))));
+        }
         //? if >=26.3 {
         /*this.add(
                 ModBlocks.BANANA_PEARL_CHALICE.get(),

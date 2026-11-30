@@ -20,9 +20,8 @@ public final class VocoTableVoxelShapes {
                     Block.box(11.0D, 0.0D, 11.0D, 16.0D, 4.0D, 16.0D),
                     Block.box(11.0D, 0.0D, 0.0D, 16.0D, 4.0D, 5.0D),
                     Block.box(2.0D, 0.0D, 2.0D, 14.0D, 14.0D, 14.0D));
-    public static final VoxelShape BASE_SHAPE = Shapes.or(BODY_SHAPE, VocoTableHitboxes.RECEPTOR_SHAPE);
-    public static final VoxelShape ROTARY_DIALERS_SHAPE = VocoTableHitboxes.DIALER_SHAPE;
-    private static final VoxelShape BASE_WITH_DIALERS = Shapes.or(BASE_SHAPE, ROTARY_DIALERS_SHAPE);
+    private static final VoxelShape BASE_SHAPE = Shapes.or(BODY_SHAPE, VocoTableHitboxes.RECEPTOR_SHAPE);
+    private static final VoxelShape BASE_WITH_DIALERS = Shapes.or(BASE_SHAPE, VocoTableHitboxes.DIALER_SHAPE);
 
     private VocoTableVoxelShapes() {}
 

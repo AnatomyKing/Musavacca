@@ -5,12 +5,12 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import space.anatomyuniverse.musavacca.block.custom.PearlFlameBlock;
 import space.anatomyuniverse.musavacca.block.custom.VocoPostBlock;
 import space.anatomyuniverse.musavacca.block.entity.custom.PearlCopycatBlockEntity;
 import space.anatomyuniverse.musavacca.block.entity.custom.VocoPostBlockEntity;
+import space.anatomyuniverse.musavacca.block.custom.logic.VocoTeleportLogic.SyncResult;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints;
 
 public final class VocoPostCandleLogic {
@@ -39,28 +39,19 @@ public final class VocoPostCandleLogic {
     }
 
     public static BlockState updatePortalStateFromTop(Level level, BlockPos postPos, BlockState postState) {
-        PortalInfo info = readPortalInfo(level, postPos, postState);
-        boolean shouldBePortal = false;
-        boolean queued = false;
-        BlockEntity be = level.getBlockEntity(postPos);
-        if (be instanceof VocoPostBlockEntity postBe) {
-            if (info.active()) {
-                shouldBePortal = postBe.setHexColor(info.hexColor());
-                if (shouldBePortal && level instanceof ServerLevel serverLevel) {
-                    VocoTeleportLogic.SyncResult result =
-                            VocoTeleportLogic.syncEndpointDetailed(
-                                    serverLevel, postPos, VocoPostBlock.receptorPosition(postState), true, info.hexColor());
-                    shouldBePortal = result == VocoTeleportLogic.SyncResult.ACTIVE;
-                    queued = result == VocoTeleportLogic.SyncResult.QUEUED;
-                }
-                if (!shouldBePortal && !queued) {
-                    postBe.clearHexColor();
-                }
-            } else {
-                postBe.clearHexColor();
-            }
+        if (!(level.getBlockEntity(postPos) instanceof VocoPostBlockEntity post))
+            return applyPortalState(level, postPos, postState, false);
+        int hex = candleHex(level, postPos, postState);
+        if (hex == MusavaccaTints.NO_TINT) {
+            post.clearHexColor();
+            return applyPortalState(level, postPos, postState, false);
         }
-        return applyPortalState(level, postPos, postState, shouldBePortal);
+        post.setHexColor(hex);
+        SyncResult result = level instanceof ServerLevel server
+                ? VocoTeleportLogic.syncEndpointDetailed(server, postPos, VocoPostBlock.receptorPosition(postState), true, hex)
+                : SyncResult.ACTIVE;
+        if (result == SyncResult.INACTIVE) post.clearHexColor();
+        return applyPortalState(level, postPos, postState, result == SyncResult.ACTIVE);
     }
 
     private static BlockState applyPortalState(Level level, BlockPos pos, BlockState state, boolean portal) {
@@ -70,9 +61,9 @@ public final class VocoPostCandleLogic {
         return state.setValue(VocoPostBlock.PORTAL, portal);
     }
 
-    private static PortalInfo readPortalInfo(Level level, BlockPos postPos, BlockState postState) {
+    private static int candleHex(Level level, BlockPos postPos, BlockState postState) {
         if (!postState.hasProperty(VocoPostBlock.LIT) || !postState.getValue(VocoPostBlock.LIT)) {
-            return PortalInfo.INACTIVE;
+            return MusavaccaTints.NO_TINT;
         }
         BlockPos candlePos = postPos.above();
         BlockState candleState = level.getBlockState(candlePos);
@@ -80,12 +71,8 @@ public final class VocoPostCandleLogic {
                 || !PearlFlameBlock.isLit(candleState)
                 || !(level.getBlockEntity(candlePos) instanceof PearlCopycatBlockEntity pearlCandleBe)
                 || !pearlCandleBe.hasHexColor()) {
-            return PortalInfo.INACTIVE;
+            return MusavaccaTints.NO_TINT;
         }
-        return new PortalInfo(true, pearlCandleBe.getHexColor());
-    }
-
-    private record PortalInfo(boolean active, int hexColor) {
-        private static final PortalInfo INACTIVE = new PortalInfo(false, MusavaccaTints.NO_TINT);
+        return pearlCandleBe.getHexColor();
     }
 }

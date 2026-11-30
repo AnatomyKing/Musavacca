@@ -24,6 +24,12 @@ import space.anatomyuniverse.musavacca.portal.PearlPortalFrame;
 import space.anatomyuniverse.musavacca.portal.PearlPortalNetwork;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints.HexSource;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints;
+import space.anatomyuniverse.musavacca.tint.BlockTintData;
+//? if >=1.21.5 {
+import net.neoforged.neoforge.model.data.ModelData;
+//?} else {
+/*import net.neoforged.neoforge.client.model.data.ModelData;
+*///?}
 
 import java.util.UUID;
 //? if >=1.21.5 {
@@ -98,6 +104,11 @@ public class PearlPortalBlockEntity extends BlockEntity implements HexSource {
 
     public UUID getPortalId() {
         return this.portalId;
+    }
+
+    @Override
+    public ModelData getModelData() {
+        return new BlockTintData(null, this.hasHexColor() ? this.getHexColor() : MusavaccaTints.NO_TINT).modelData();
     }
 
     @Override
@@ -182,18 +193,19 @@ public class PearlPortalBlockEntity extends BlockEntity implements HexSource {
         Level level = this.getLevel();
         if (level == null) return;
         if (level.isClientSide()) {
-            this.registerClientPortal();
+            this.rerenderClientNow();
             return;
         }
         BlockState state = this.getBlockState();
         level.sendBlockUpdated(this.getBlockPos(), state, state, Block.UPDATE_CLIENTS | Block.UPDATE_IMMEDIATE);
     }
 
-    private void registerClientPortal() {
+    private void rerenderClientNow() {
         Level level = this.getLevel();
-        if (level != null && level.isClientSide() && this.isValidPortalTile()) {
-            PearlPortalNetwork.registerPortalBlock(this);
-        }
+        if (level == null || !level.isClientSide()) return;
+        this.requestModelDataUpdate();
+        BlockState state = this.getBlockState();
+        level.sendBlockUpdated(this.getBlockPos(), state, state, Block.UPDATE_CLIENTS | Block.UPDATE_IMMEDIATE);
     }
 
     @Override
@@ -293,6 +305,7 @@ public class PearlPortalBlockEntity extends BlockEntity implements HexSource {
         Integer savedHex = input.get(ModDataComponents.HEX_COLOR.get());
         if (savedHex != null) {
             this.hexColor = MusavaccaTints.stored(savedHex);
+            this.requestModelDataUpdate();
         }
     }
 
@@ -323,7 +336,7 @@ public class PearlPortalBlockEntity extends BlockEntity implements HexSource {
         //?} else {
         /*super.handleUpdateTag(input, provider);
         *///?}
-        this.registerClientPortal();
+        this.rerenderClientNow();
     }
 
     @Override
@@ -337,7 +350,7 @@ public class PearlPortalBlockEntity extends BlockEntity implements HexSource {
         //?} else {
         /*super.onDataPacket(connection, packet, provider);
         *///?}
-        this.registerClientPortal();
+        this.rerenderClientNow();
     }
 
     //? if >=1.21.6 {

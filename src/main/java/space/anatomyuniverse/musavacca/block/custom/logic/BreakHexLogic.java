@@ -80,7 +80,7 @@ public final class BreakHexLogic {
 
     private static Integer getStoredHexColor(ServerLevel level, BlockPos pos) {
         BlockEntity be = level.getBlockEntity(pos);
-        if (be instanceof HexBlockEntity hexBe && hexBe.hasHexColor()) return hexBe.getHexColor();
+        if (be instanceof HexBlockEntity hexBe) return hexBe.getHexColor();
         return null;
     }
 }

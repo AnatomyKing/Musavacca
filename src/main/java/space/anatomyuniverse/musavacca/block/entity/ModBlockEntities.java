@@ -40,6 +40,14 @@ public final class ModBlockEntities {
     public static final Supplier<BlockEntityType<PearlPortalBlockEntity>> PEARL_PORTAL_BLOCK_ENTITY =
             register("pearl_portal_block_entity", PearlPortalBlockEntity::new, () -> ModBlocks.PEARL_PORTAL.get());
 
+    public static final Supplier<BlockEntityType<PearlCopycatBlockEntity>> IMBUED_BLOCK_ENTITY =
+            BLOCK_ENTITY_TYPES.register("imbued_block_entity", () ->
+                    build(ModBlockEntities::createImbuedBlock, ModBlocks.imbuedBlocks().toArray(Block[]::new)));
+
+    private static PearlCopycatBlockEntity createImbuedBlock(BlockPos pos, BlockState state) {
+        return new PearlCopycatBlockEntity(IMBUED_BLOCK_ENTITY.get(), pos, state);
+    }
+
     private ModBlockEntities() {}
 
     private static PearlCopycatBlockEntity createPearlCandle(BlockPos pos, BlockState state) {
@@ -49,16 +57,17 @@ public final class ModBlockEntities {
     @SafeVarargs
     private static <T extends BlockEntity> Supplier<BlockEntityType<T>> register(
             String name, BiFunction<BlockPos, BlockState, T> factory, Supplier<? extends Block>... blocks) {
-        return BLOCK_ENTITY_TYPES.register(name, () -> {
-            Block[] validBlocks = Arrays.stream(blocks).map(Supplier::get).toArray(Block[]::new);
-            //? if >=1.21.4 {
-            return new BlockEntityType<>(factory::apply, false, validBlocks);
-            //?} else if >=1.21.2 <1.21.4 {
-            /*return new BlockEntityType<>(factory::apply, validBlocks);
-            *///?} else {
-            /*return BlockEntityType.Builder.<T>of(factory::apply, validBlocks).build(null);
-            *///?}
-        });
+        return BLOCK_ENTITY_TYPES.register(name, () -> build(factory, Arrays.stream(blocks).map(Supplier::get).toArray(Block[]::new)));
+    }
+
+    private static <T extends BlockEntity> BlockEntityType<T> build(BiFunction<BlockPos, BlockState, T> factory, Block[] validBlocks) {
+        //? if >=1.21.4 {
+        return new BlockEntityType<>(factory::apply, false, validBlocks);
+        //?} else if >=1.21.2 <1.21.4 {
+        /*return new BlockEntityType<>(factory::apply, validBlocks);
+        *///?} else {
+        /*return BlockEntityType.Builder.<T>of(factory::apply, validBlocks).build(null);
+        *///?}
     }
 
     public static void register(IEventBus modBus) {

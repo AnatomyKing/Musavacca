@@ -41,6 +41,7 @@ import space.anatomyuniverse.musavacca.door.MusavaccaDoorTeleport;
 import space.anatomyuniverse.musavacca.door.MusavaccaDoorTeleportNetwork;
 import space.anatomyuniverse.musavacca.door.MusavaccaDoorTeleportTransform;
 import space.anatomyuniverse.musavacca.item.ModItems;
+import space.anatomyuniverse.musavacca.particle.ModParticleTypes;
 //? if <1.21.2 {
 /*import net.minecraft.world.ItemInteractionResult;
 *///?}
@@ -112,6 +113,27 @@ public final class MusavaccaPortalDoorBlock extends DoorBlock implements EntityB
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return super.getShape(state, level, pos, context);
+    }
+
+    @Override
+    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
+        if (!MusavaccaPortalDoorHitboxes.hasOpenPortal(state) || random.nextFloat() > 0.35F) return;
+        AABB panel = MusavaccaPortalDoorHitboxes.portalPanel(state).bounds();
+        double x = pos.getX() + panel.minX + random.nextDouble() * panel.getXsize();
+        double y = pos.getY() + panel.minY + random.nextDouble() * panel.getYsize();
+        double z = pos.getZ() + panel.minZ + random.nextDouble() * panel.getZsize();
+        double dx = (random.nextFloat() - 0.5D) * 0.5D;
+        double dy = (random.nextFloat() - 0.5D) * 0.5D;
+        double dz = (random.nextFloat() - 0.5D) * 0.5D;
+        int side = random.nextInt(2) * 2 - 1;
+        if (MusavaccaPortalDoorHitboxes.portalFacing(state).getAxis() == Direction.Axis.X) {
+            x = pos.getX() + (panel.minX + panel.maxX) * 0.5D + 0.25D * side;
+            dx = random.nextFloat() * 2.0F * side;
+        } else {
+            z = pos.getZ() + (panel.minZ + panel.maxZ) * 0.5D + 0.25D * side;
+            dz = random.nextFloat() * 2.0F * side;
+        }
+        level.addParticle(ModParticleTypes.PEARL_G.get(), x, y, z, dx, dy, dz);
     }
 
     //? if >=1.21.2 {

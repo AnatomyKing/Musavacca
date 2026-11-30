@@ -33,7 +33,7 @@ public final class NewModelSets {
 
     public static List<SimpleBlocks.Entry> simpleBlocks() {
         String dust = "musavacca:block/banana_pearl_dust_";
-        return List.of(
+        var entries = new ArrayList<>(List.of(
                 SimpleBlocks.Entry.builder(ModBlocks.BANANA_PEARL_BLOCK.get()).generated().textures(textures -> textures.all()).build(),
                 SimpleBlocks.Entry.builder(ModBlocks.BANANA_PEARL_BRICKS.get()).generated().textures(textures -> textures.all()).build(),
                 SimpleBlocks.Entry.builder(ModBlocks.MUSAVACCA_PLANKS.get()).generated().textures(textures -> textures.all()).build(),
@@ -319,6 +319,9 @@ public final class NewModelSets {
                         .rotations(Rotations.furnace())
                         .item("musavacca:block/small_banana_pearl_block")
                         .build(),
+                SimpleBlocks.Entry.builder(ModBlocks.IMBUED_BLOCK.get())
+                        .model("minecraft:block/stone")
+                        .build(),
                 SimpleBlocks.Entry.builder(ModBlocks.HEX_BLOCK.get())
                         .models(SimpleBlocks.Model.when("musavacca:block/lopha_blossom", Conditions.when(HexBlock.CLIPPED, false)),
                                 SimpleBlocks.Model.when("musavacca:block/clipped_lopha_blossom", Conditions.when(HexBlock.CLIPPED, true)))
@@ -410,7 +413,10 @@ public final class NewModelSets {
                         )
                         .noItem()
                         .build()
-        );
+        ));
+        entries.add(SimpleBlocks.Entry.builder(ModBlocks.IMBUED_STAIRS.get()).model("minecraft:block/stone_stairs").noItem().build());
+        entries.add(SimpleBlocks.Entry.builder(ModBlocks.IMBUED_SLAB.get()).model("minecraft:block/stone_slab").noItem().build());
+        return entries;
     }
 
     public static List<CrossBlocks.Entry> crossBlocks() {

@@ -27,6 +27,7 @@ import space.anatomyuniverse.musavacca.block.custom.logic.VocoReceptorLogic.Rece
 import space.anatomyuniverse.musavacca.block.custom.logic.VocoReceptorLogic;
 import space.anatomyuniverse.musavacca.block.custom.logic.VocoTableCandle;
 import space.anatomyuniverse.musavacca.block.custom.logic.VocoTableCandleLogic;
+import space.anatomyuniverse.musavacca.block.custom.logic.VocoTableCandleVoxelShapes;
 import space.anatomyuniverse.musavacca.block.custom.logic.VocoTableVoxelShapes;
 import space.anatomyuniverse.musavacca.block.custom.logic.VocoTeleportLogic;
 import space.anatomyuniverse.musavacca.block.entity.ModBlockEntities;
@@ -38,7 +39,14 @@ import space.anatomyuniverse.musavacca.teleport.HexTeleportDirectory;
 import space.anatomyuniverse.musavacca.teleport.TeleportDeviceIdentity;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints.MultiHexSource;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints;
+import space.anatomyuniverse.musavacca.tint.BlockTintData;
+//? if >=1.21.5 {
+import net.neoforged.neoforge.model.data.ModelData;
+//?} else {
+/*import net.neoforged.neoforge.client.model.data.ModelData;
+*///?}
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -106,8 +114,7 @@ public class VocoTableBlockEntity extends BlockEntity implements MultiHexSource 
 
     public VocoTableBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.VOCO_TABLE_BLOCK_ENTITY.get(), pos, state);
-        this.resetFacingDefaults();
-        this.resetTargetDefaults();
+        for (ReceptorPosition receptor : ReceptorPosition.values()) resetTarget(receptor);
     }
 
     public ItemStack getDisplayedItem() {
@@ -123,15 +130,8 @@ public class VocoTableBlockEntity extends BlockEntity implements MultiHexSource 
     }
 
     public void setDisplayedItem(ItemStack stack, int count) {
-        if (stack.isEmpty() || count <= 0) {
-            this.items.set(0, ItemStack.EMPTY);
-            this.displayedItemCount = 0;
-            this.markChangedAndSync();
-            return;
-        }
-        ItemStack copy = stack.copyWithCount(1);
-        this.items.set(0, copy);
-        this.displayedItemCount = copy.getMaxStackSize() <= 1 ? 1 : count;
+        this.items.set(0, stack.copyWithCount(1));
+        this.normalizeDisplayedItem(count);
         this.markChangedAndSync();
     }
 
@@ -148,9 +148,7 @@ public class VocoTableBlockEntity extends BlockEntity implements MultiHexSource 
 
         if (!this.hasDisplayedItem()) {
             int moved = stack.getMaxStackSize() <= 1 ? 1 : Math.min(requestedAmount, stack.getCount());
-            this.items.set(0, stack.copyWithCount(1));
-            this.displayedItemCount = moved;
-            this.markChangedAndSync();
+            this.setDisplayedItem(stack, moved);
             return moved;
         }
         if (!this.canMergeDisplayedItem(stack)) return 0;
@@ -171,26 +169,9 @@ public class VocoTableBlockEntity extends BlockEntity implements MultiHexSource 
         int legalStackSize = Math.max(1, displayed.getMaxStackSize());
         int removedCount = Math.min(Math.min(requestedAmount, legalStackSize), this.displayedItemCount);
         ItemStack removed = displayed.copyWithCount(removedCount);
-        this.displayedItemCount -= removedCount;
-        if (this.displayedItemCount <= 0) {
-            this.items.set(0, ItemStack.EMPTY);
-            this.displayedItemCount = 0;
-        }
+        this.normalizeDisplayedItem(this.displayedItemCount - removedCount);
         this.markChangedAndSync();
         return removed;
-    }
-
-    public boolean consumeDisplayedItems(int amount) {
-        if (amount <= 0 || !this.hasDisplayedItem() || this.displayedItemCount < amount) {
-            return false;
-        }
-        this.displayedItemCount -= amount;
-        if (this.displayedItemCount <= 0) {
-            this.items.set(0, ItemStack.EMPTY);
-            this.displayedItemCount = 0;
-        }
-        this.markChangedAndSync();
-        return true;
     }
 
     public int getYawDegrees(ReceptorPosition receptor) {
@@ -207,7 +188,10 @@ public class VocoTableBlockEntity extends BlockEntity implements MultiHexSource 
 
     public String getCustomTargetDimension(ReceptorPosition receptor) {
         String dimension = this.customTargetDimension[receptor.id()];
-        if (dimension != null && !dimension.isEmpty()) return dimension;
+        return dimension == null || dimension.isEmpty() ? currentDimension() : dimension;
+    }
+
+    private String currentDimension() {
         if (this.level == null) return "minecraft:overworld";
         //? if >=1.21.11 {
         /*return this.level.dimension().identifier().toString();
@@ -224,9 +208,8 @@ public class VocoTableBlockEntity extends BlockEntity implements MultiHexSource 
 
     public void setCustomTarget(ReceptorPosition receptor, Vec3 target, int yawDegrees, int pitchDegrees) {
         int index = receptor.id();
-        this.customTargetDimension[index] = "";
         this.customTargetEnabled[index] = true;
-        this.customTargetDimension[index] = this.getCustomTargetDimension(receptor);
+        this.customTargetDimension[index] = currentDimension();
         this.targetX[index] = target.x;
         this.targetY[index] = target.y;
         this.targetZ[index] = target.z;
@@ -237,6 +220,12 @@ public class VocoTableBlockEntity extends BlockEntity implements MultiHexSource 
     }
 
     public void resetCustomTarget(ReceptorPosition receptor) {
+        this.resetTarget(receptor);
+        this.markChangedAndSync();
+        this.resyncEndpoint(receptor);
+    }
+
+    private void resetTarget(ReceptorPosition receptor) {
         int index = receptor.id();
         Vec3 fallback = VocoTeleportLogic.getDefaultTeleportPosition(this.getBlockPos(), receptor);
         this.customTargetEnabled[index] = false;
@@ -246,25 +235,11 @@ public class VocoTableBlockEntity extends BlockEntity implements MultiHexSource 
         this.targetZ[index] = fallback.z;
         this.yawDegrees[index] = receptor.defaultYawDegrees();
         this.pitchDegrees[index] = receptor.defaultPitchDegrees();
-        this.markChangedAndSync();
-        this.resyncEndpoint(receptor);
     }
 
     public int getCornerHexColor(ReceptorPosition receptor) {
         var candle = candle(receptor);
         return candle != null && candle.lit() ? candle.hex() : MusavaccaTints.NO_TINT;
-    }
-
-    public int getMatchingCandleHexColor() {
-        int matching = MusavaccaTints.NO_TINT;
-        for (var receptor : ReceptorPosition.values()) {
-            int color = getCornerHexColor(receptor);
-            if (color == MusavaccaTints.NO_TINT) return MusavaccaTints.NO_TINT;
-            color &= 0xFFFFFF;
-            if (matching != MusavaccaTints.NO_TINT && matching != color) return MusavaccaTints.NO_TINT;
-            matching = color;
-        }
-        return matching;
     }
 
     public int getPortalHexColorOrNoTint(ReceptorPosition receptor) {
@@ -284,6 +259,20 @@ public class VocoTableBlockEntity extends BlockEntity implements MultiHexSource 
 
     public List<Integer> getMultiHexColors() {
         return List.of(this.getHexColor(0), this.getHexColor(1), this.getHexColor(2), this.getHexColor(3));
+    }
+
+    @Override
+    public ModelData getModelData() {
+        var corners = new ArrayList<Integer>(ReceptorPosition.COUNT);
+        var candles = new ArrayList<BlockTintData.Candle>(ReceptorPosition.COUNT);
+        for (var receptor : ReceptorPosition.values()) {
+            corners.add(this.getCornerHexColor(receptor));
+            var candle = this.candle(receptor);
+            if (candle != null) {
+                candles.add(new BlockTintData.Candle(candle.state(), candle.hex(), VocoTableCandleVoxelShapes.renderTranslation(receptor)));
+            }
+        }
+        return new BlockTintData(null, MusavaccaTints.NO_TINT, corners, candles).modelData();
     }
 
     public int candleLightLevel() {
@@ -356,25 +345,6 @@ public class VocoTableBlockEntity extends BlockEntity implements MultiHexSource 
             return;
         }
         level.setBlock(this.getBlockPos(), state.setValue(VocoTableBlock.ROTARY_DIALERS, active), VocoReceptorLogic.UPDATE_FLAGS);
-    }
-
-    private void resetFacingDefaults() {
-        for (ReceptorPosition receptor : ReceptorPosition.values()) {
-            int index = receptor.id();
-            this.yawDegrees[index] = receptor.defaultYawDegrees();
-            this.pitchDegrees[index] = receptor.defaultPitchDegrees();
-        }
-    }
-
-    private void resetTargetDefaults() {
-        for (ReceptorPosition receptor : ReceptorPosition.values()) {
-            int index = receptor.id();
-            Vec3 fallback = VocoTeleportLogic.getDefaultTeleportPosition(this.getBlockPos(), receptor);
-            this.customTargetEnabled[index] = false;
-            this.targetX[index] = fallback.x;
-            this.targetY[index] = fallback.y;
-            this.targetZ[index] = fallback.z;
-        }
     }
 
     private void resyncEndpoint(ReceptorPosition receptor) {
@@ -489,6 +459,7 @@ public class VocoTableBlockEntity extends BlockEntity implements MultiHexSource 
     private void syncToClientAndRerender() {
         Level level = this.getLevel();
         if (level == null) return;
+        this.requestModelDataUpdate();
         BlockPos pos = this.getBlockPos();
         BlockState state = this.getBlockState();
         level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS | Block.UPDATE_IMMEDIATE);
@@ -568,8 +539,6 @@ public class VocoTableBlockEntity extends BlockEntity implements MultiHexSource 
         /*this.basukeVisible = (input.contains(TAG_BASUKE_VISIBLE, Tag.TAG_ANY_NUMERIC) ? input.getBoolean(TAG_BASUKE_VISIBLE) : false);
         this.basukeUuid = readUuid((input.contains(TAG_BASUKE_UUID, Tag.TAG_STRING) ? input.getString(TAG_BASUKE_UUID) : ""));
         *///?}
-        this.resetFacingDefaults();
-        this.resetTargetDefaults();
         for (ReceptorPosition receptor : ReceptorPosition.values()) {
             int index = receptor.id();
             //? if >=1.21.5 {

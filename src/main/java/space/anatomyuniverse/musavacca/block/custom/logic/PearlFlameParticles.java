@@ -11,7 +11,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import space.anatomyuniverse.musavacca.particle.tinted.ParticleCapture;
 import space.anatomyuniverse.musavacca.particle.tinted.ParticleTint;
-import space.anatomyuniverse.musavacca.tint.PearlFireTintProfiles;
+import space.anatomyuniverse.musavacca.tint.PearlTintProfiles;
 
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -43,7 +43,7 @@ public final class PearlFlameParticles {
 
         @Nullable
         private static ParticleTint tint(BlockState state, int color) {
-            return ParticleTint.of(color, PearlFireTintProfiles.forFlame(state), FILTER);
+            return ParticleTint.of(color, PearlTintProfiles.forFlame(state), FILTER);
         }
     }
 }

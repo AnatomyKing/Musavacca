@@ -14,11 +14,18 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import space.anatomyuniverse.musavacca.block.entity.ModBlockEntities;
 import space.anatomyuniverse.musavacca.component.ModDataComponents;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints.HexSource;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints;
+import space.anatomyuniverse.musavacca.tint.BlockTintData;
+//? if >=1.21.5 {
+import net.neoforged.neoforge.model.data.ModelData;
+//?} else {
+/*import net.neoforged.neoforge.client.model.data.ModelData;
+*///?}
 //? if >=1.21.5 {
 import net.minecraft.core.component.DataComponentGetter;
 //?}
@@ -31,7 +38,16 @@ public class HexBlockEntity extends BlockEntity implements HexSource {
     private int hexColor = MusavaccaTints.NO_TINT;
 
     public HexBlockEntity(BlockPos pos, BlockState state) {
-        super(ModBlockEntities.HEX_BLOCK_ENTITY.get(), pos, state);
+        this(ModBlockEntities.HEX_BLOCK_ENTITY.get(), pos, state);
+    }
+
+    protected HexBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+        super(type, pos, state);
+    }
+
+    @Override
+    public ModelData getModelData() {
+        return new BlockTintData(null, this.getHexColor()).modelData();
     }
 
     @Override
@@ -60,6 +76,7 @@ public class HexBlockEntity extends BlockEntity implements HexSource {
     private void syncToClientAndRerender() {
         Level level = this.getLevel();
         if (level == null) return;
+        this.requestModelDataUpdate();
         BlockPos pos = this.getBlockPos();
         BlockState state = this.getBlockState();
         level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS | Block.UPDATE_IMMEDIATE);
@@ -103,7 +120,7 @@ public class HexBlockEntity extends BlockEntity implements HexSource {
         //?} else {
         /*super.saveAdditional(output, registries);
         *///?}
-        if (this.hasHexColor()) {
+        if (this.hasHexColor() || this.getType() == ModBlockEntities.HEX_BLOCK_ENTITY.get()) {
             output.putInt(MusavaccaTints.HEX_COLOR_KEY, this.hexColor);
         }
     }
@@ -118,13 +135,14 @@ public class HexBlockEntity extends BlockEntity implements HexSource {
         Integer savedHex = input.get(ModDataComponents.HEX_COLOR.get());
         if (savedHex != null) {
             this.hexColor = MusavaccaTints.stored(savedHex);
+            this.requestModelDataUpdate();
         }
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
-        if (this.hasHexColor()) {
+        if (this.hasHexColor() || this.getType() == ModBlockEntities.HEX_BLOCK_ENTITY.get()) {
             components.set(ModDataComponents.HEX_COLOR.get(), this.hexColor);
         }
     }

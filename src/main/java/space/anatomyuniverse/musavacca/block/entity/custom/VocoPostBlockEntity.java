@@ -26,6 +26,12 @@ import space.anatomyuniverse.musavacca.teleport.HexTeleportDirectory;
 import space.anatomyuniverse.musavacca.teleport.TeleportDeviceIdentity;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints.HexSource;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints;
+import space.anatomyuniverse.musavacca.tint.BlockTintData;
+//? if >=1.21.5 {
+import net.neoforged.neoforge.model.data.ModelData;
+//?} else {
+/*import net.neoforged.neoforge.client.model.data.ModelData;
+*///?}
 
 import java.util.UUID;
 
@@ -47,10 +53,8 @@ public class VocoPostBlockEntity extends BlockEntity implements HexSource {
     private static final String TAG_TARGET_X = "target_x";
     private static final String TAG_TARGET_Y = "target_y";
     private static final String TAG_TARGET_Z = "target_z";
-    public static final int DEFAULT_YAW_DEGREES = ReceptorPosition.NORTH_EAST.defaultYawDegrees();
-    public static final int DEFAULT_PITCH_DEGREES = ReceptorPosition.NORTH_EAST.defaultPitchDegrees();
-    private int yawDegrees = DEFAULT_YAW_DEGREES;
-    private int pitchDegrees = DEFAULT_PITCH_DEGREES;
+    private int yawDegrees;
+    private int pitchDegrees;
     private UUID deviceId = UUID.randomUUID();
 
     public UUID getDeviceId() {
@@ -83,8 +87,9 @@ public class VocoPostBlockEntity extends BlockEntity implements HexSource {
         return this.pitchDegrees;
     }
 
-    public boolean hasHexColor() {
-        return this.hexColor != MusavaccaTints.NO_TINT;
+    @Override
+    public ModelData getModelData() {
+        return new BlockTintData(null, this.getHexColor()).modelData();
     }
 
     @Override
@@ -97,7 +102,10 @@ public class VocoPostBlockEntity extends BlockEntity implements HexSource {
     }
 
     public String getCustomTargetDimension() {
-        if (!this.customTargetDimension.isEmpty()) return this.customTargetDimension;
+        return customTargetDimension.isEmpty() ? currentDimension() : customTargetDimension;
+    }
+
+    private String currentDimension() {
         if (this.level == null) return "minecraft:overworld";
         //? if >=1.21.11 {
         /*return this.level.dimension().identifier().toString();
@@ -112,30 +120,25 @@ public class VocoPostBlockEntity extends BlockEntity implements HexSource {
     }
 
     public void setCustomTarget(Vec3 target, int yawDegrees, int pitchDegrees) {
-        this.customTargetDimension = "";
         this.customTargetEnabled = true;
-        this.customTargetDimension = this.getCustomTargetDimension();
+        this.customTargetDimension = currentDimension();
         this.setTarget(target);
         this.setFacingRaw(yawDegrees, pitchDegrees);
         this.changed();
     }
 
     public void resetCustomTarget() {
-        ReceptorPosition receptor = this.getPostReceptor();
-        Vec3 fallback = VocoTeleportLogic.getDefaultTeleportPosition(this.getBlockPos(), receptor);
         this.customTargetEnabled = false;
         this.customTargetDimension = "";
-        this.setTarget(fallback);
-        this.setFacingRaw(receptor.defaultYawDegrees(), receptor.defaultPitchDegrees());
+        this.resetDefaults(getBlockPos(), getPostReceptor());
         this.changed();
     }
 
-    public boolean setHexColor(int hexColor) {
+    public void setHexColor(int hexColor) {
         int normalized = MusavaccaTints.resolve(hexColor);
-        if (this.hexColor == normalized) return true;
+        if (this.hexColor == normalized) return;
         this.hexColor = normalized;
         this.changed();
-        return true;
     }
 
     public void clearHexColor() {
@@ -155,9 +158,7 @@ public class VocoPostBlockEntity extends BlockEntity implements HexSource {
 
     private void changed() {
         this.markChangedAndSync();
-        if (this.hasHexColor()) {
-            this.resyncEndpoint();
-        }
+        this.resyncEndpoint();
     }
 
     private void resyncEndpoint() {
@@ -169,12 +170,9 @@ public class VocoPostBlockEntity extends BlockEntity implements HexSource {
     }
 
     private void resetDefaults(BlockPos pos, ReceptorPosition receptor) {
-        Vec3 fallback = VocoTeleportLogic.getDefaultTeleportPosition(pos, receptor);
         this.yawDegrees = receptor.defaultYawDegrees();
         this.pitchDegrees = receptor.defaultPitchDegrees();
-        this.targetX = fallback.x;
-        this.targetY = fallback.y;
-        this.targetZ = fallback.z;
+        this.setTarget(VocoTeleportLogic.getDefaultTeleportPosition(pos, receptor));
     }
 
     private void setTarget(Vec3 target) {
@@ -184,8 +182,8 @@ public class VocoPostBlockEntity extends BlockEntity implements HexSource {
     }
 
     private void setFacingRaw(int yawDegrees, int pitchDegrees) {
-        this.yawDegrees = clampYaw(yawDegrees);
-        this.pitchDegrees = clampPitch(pitchDegrees);
+        this.yawDegrees = VocoReceptorLogic.clampYaw(yawDegrees);
+        this.pitchDegrees = VocoReceptorLogic.clampPitch(pitchDegrees);
     }
 
     private ReceptorPosition getPostReceptor() {
@@ -200,6 +198,7 @@ public class VocoPostBlockEntity extends BlockEntity implements HexSource {
     private void syncToClientAndRerender() {
         Level level = this.getLevel();
         if (level == null) return;
+        this.requestModelDataUpdate();
         BlockPos pos = this.getBlockPos();
         BlockState state = this.getBlockState();
         level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS | Block.UPDATE_IMMEDIATE);
@@ -249,16 +248,16 @@ public class VocoPostBlockEntity extends BlockEntity implements HexSource {
         ReceptorPosition receptor = this.getPostReceptor();
         Vec3 fallback = VocoTeleportLogic.getDefaultTeleportPosition(this.getBlockPos(), receptor);
         //? if >=1.21.5 {
-        this.yawDegrees = clampYaw(input.getIntOr(TAG_YAW_DEGREES, receptor.defaultYawDegrees()));
-        this.pitchDegrees = clampPitch(input.getIntOr(TAG_PITCH_DEGREES, receptor.defaultPitchDegrees()));
+        this.yawDegrees = VocoReceptorLogic.clampYaw(input.getIntOr(TAG_YAW_DEGREES, receptor.defaultYawDegrees()));
+        this.pitchDegrees = VocoReceptorLogic.clampPitch(input.getIntOr(TAG_PITCH_DEGREES, receptor.defaultPitchDegrees()));
         //?} else {
         /*this.yawDegrees =
-                clampYaw(
+                VocoReceptorLogic.clampYaw(
                         (input.contains(TAG_YAW_DEGREES, Tag.TAG_ANY_NUMERIC)
                                 ? input.getInt(TAG_YAW_DEGREES)
                                 : receptor.defaultYawDegrees()));
         this.pitchDegrees =
-                clampPitch(
+                VocoReceptorLogic.clampPitch(
                         (input.contains(TAG_PITCH_DEGREES, Tag.TAG_ANY_NUMERIC)
                                 ? input.getInt(TAG_PITCH_DEGREES)
                                 : receptor.defaultPitchDegrees()));
@@ -318,6 +317,7 @@ public class VocoPostBlockEntity extends BlockEntity implements HexSource {
         super.applyImplicitComponents(input);
         Integer savedHex = input.get(ModDataComponents.HEX_COLOR.get());
         this.hexColor = savedHex == null ? MusavaccaTints.NO_TINT : MusavaccaTints.stored(savedHex);
+        this.requestModelDataUpdate();
     }
 
     @Override
@@ -364,14 +364,6 @@ public class VocoPostBlockEntity extends BlockEntity implements HexSource {
         /*super.onDataPacket(connection, packet, provider);
         *///?}
         this.rerenderClientNow();
-    }
-
-    public static int clampYaw(int yawDegrees) {
-        return VocoReceptorLogic.clampYaw(yawDegrees);
-    }
-
-    public static int clampPitch(int pitchDegrees) {
-        return VocoReceptorLogic.clampPitch(pitchDegrees);
     }
 
     //? if >=1.21.6 {

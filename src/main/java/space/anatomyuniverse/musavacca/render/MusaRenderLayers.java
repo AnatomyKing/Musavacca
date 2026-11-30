@@ -10,6 +10,7 @@ import space.anatomyuniverse.musavacca.block.entity.renderer.LayeredBlockTint;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 //? if <26.1 {
@@ -29,8 +30,6 @@ import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import net.neoforged.neoforge.common.util.TriState;
-
-import java.util.Map;
 
 *///?}
 //? if <1.21.4 {
@@ -87,46 +86,42 @@ public final class MusaRenderLayers {
 
     private MusaRenderLayers() {}
 
-    private enum PortalFaces { ALL, BASE, OVERLAY }
-
-    private record Properties(boolean noAo, boolean noShade, PortalFaces portalFaces) {
+    private record Properties(boolean noAo, boolean noShade) {
         boolean any() {
-            return noAo || noShade || portalFaces != PortalFaces.ALL;
-        }
-
-        Properties overlay() {
-            return new Properties(noAo, noShade, PortalFaces.OVERLAY);
+            return noAo || noShade;
         }
     }
 
     private static Properties properties(BlockState state) {
         Block block = state.getBlock();
-        return new Properties(NO_AO_BLOCKS.contains(block), NO_DIRECTIONAL_SHADE_BLOCKS.contains(block),
-                LayeredBlockTint.hasPortalOverlay(state) ? PortalFaces.BASE : PortalFaces.ALL);
+        return new Properties(NO_AO_BLOCKS.contains(block), NO_DIRECTIONAL_SHADE_BLOCKS.contains(block));
     }
 
-    private static List<BakedQuad> filterPortalFaces(List<BakedQuad> source, Properties properties) {
-        if (properties.portalFaces() == PortalFaces.ALL) return source;
-        boolean overlay = properties.portalFaces() == PortalFaces.OVERLAY;
+    private static List<BakedQuad> applyProperties(List<BakedQuad> source, Properties properties) {
+        List<BakedQuad> quads = source;
+        //? if >=26.1 {
+        /*if (!properties.noShade() && !properties.noAo()) return quads;
+        *///?} else {
+        if (!properties.noShade()) return quads;
+        //?}
         List<BakedQuad> result = null;
-        for (int i = 0; i < source.size(); i++) {
-            BakedQuad quad = source.get(i);
-            if (LayeredBlockTint.isPortalQuad(quad) != overlay) {
-                if (result == null) result = new ArrayList<>(source.subList(0, i));
-            } else if (result != null) result.add(quad);
+        for (int i = 0; i < quads.size(); i++) {
+            BakedQuad quad = quads.get(i);
+            //? if >=26.1 {
+            /*var info = material(quad.materialInfo(), properties);
+            if (info == quad.materialInfo()) continue;
+            BakedQuad changed = new BakedQuad(quad.position0(), quad.position1(), quad.position2(), quad.position3(),
+                    quad.packedUV0(), quad.packedUV1(), quad.packedUV2(), quad.packedUV3(), quad.direction(), info,
+                    quad.bakedNormals(), quad.bakedColors());
+            *///?} else {
+            if (!shaded(quad)) continue;
+            BakedQuad changed = copyWithoutShade(quad);
+            //?}
+            if (result == null) result = new ArrayList<>(quads);
+            result.set(i, changed);
         }
-        return result == null ? source : result;
+        return result == null ? quads : List.copyOf(result);
     }
-
-    //? if >=1.21.5 {
-    public static BlockStateModel portalModel(BlockStateModel model) {
-        return model instanceof ForcedStateModel wrapped ? wrapped.portalModel : null;
-    }
-    //?} else {
-    /*public static BakedModel portalModel(BakedModel model) {
-        return model instanceof ForcedBakedModel wrapped ? wrapped.portalModel : null;
-    }
-    *///?}
 
     //? if <26.1 {
     public static void onClientSetup(FMLClientSetupEvent event) {
@@ -148,12 +143,17 @@ public final class MusaRenderLayers {
     //?}
 
     public static void onModifyBakingResult(ModelEvent.ModifyBakingResult event) {
+        LayeredBlockTint.clearCaches();
+        ImbuedBlockItemModel.register(event);
         //? if >=1.21.5 {
         var models = event.getBakingResult().blockStateModels();
         models.replaceAll((state, original) -> {
             Properties p = properties(state);
             return p.any() ? new ForcedStateModel(original, p) : original;
         });
+        Map<BlockState, BlockStateModel> sources = Map.copyOf(models);
+        models.replaceAll((state, original) -> LayeredBlockModel.applies(state)
+                ? new LayeredBlockModel(state, original, sources::get) : original);
         //?} else if >=1.21.4 {
         /*replaceModels(event.getBakingResult().blockStateModels());
         *///?} else {
@@ -163,20 +163,20 @@ public final class MusaRenderLayers {
 
     //? if <1.21.5 {
     /*private static void replaceModels(Map<ModelResourceLocation, BakedModel> models) {
-        for (Block block : NO_AO_BLOCKS) wrapModels(models, block);
-        for (Block block : NO_DIRECTIONAL_SHADE_BLOCKS) if (!NO_AO_BLOCKS.contains(block)) wrapModels(models, block);
-        wrapModels(models, ModBlocks.VOCO_POST.get());
-        wrapModels(models, ModBlocks.VOCO_TABLE.get());
-        wrapModels(models, ModBlocks.MUSAVACCA_DOOR.get());
-        wrapModels(models, ModBlocks.MUSAVACCA_TRAPDOOR.get());
-    }
-
-    private static void wrapModels(Map<ModelResourceLocation, BakedModel> models, Block block) {
-        for (BlockState state : block.getStateDefinition().getPossibleStates()) {
-            Properties p = properties(state);
-            if (!p.any()) continue;
-            ModelResourceLocation id = BlockModelShaper.stateToModelLocation(state);
-            models.computeIfPresent(id, (key, original) -> new ForcedBakedModel(original, p));
+        for (var holder : ModBlocks.BLOCKS.getEntries()) {
+            for (BlockState state : holder.get().getStateDefinition().getPossibleStates()) {
+                Properties p = properties(state);
+                if (p.any()) models.computeIfPresent(BlockModelShaper.stateToModelLocation(state),
+                        (key, original) -> new ForcedBakedModel(original, p));
+            }
+        }
+        Map<ModelResourceLocation, BakedModel> sources = Map.copyOf(models);
+        for (var holder : ModBlocks.BLOCKS.getEntries()) {
+            for (BlockState state : holder.get().getStateDefinition().getPossibleStates()) {
+                if (LayeredBlockModel.applies(state)) models.computeIfPresent(BlockModelShaper.stateToModelLocation(state),
+                        (key, original) -> new LayeredBlockModel(state, original,
+                                material -> sources.get(BlockModelShaper.stateToModelLocation(material))));
+            }
         }
     }
     *///?}
@@ -184,13 +184,10 @@ public final class MusaRenderLayers {
     //? if >=1.21.5 {
     private static final class ForcedStateModel extends DelegateBlockStateModel {
         private final Properties properties;
-        private final BlockStateModel portalModel;
 
         ForcedStateModel(BlockStateModel original, Properties properties) {
             super(original);
             this.properties = properties;
-            this.portalModel = properties.portalFaces() == PortalFaces.BASE
-                    ? new ForcedStateModel(original, properties.overlay()) : null;
         }
 
         @Override
@@ -202,9 +199,7 @@ public final class MusaRenderLayers {
                 //?}
             int start = output.size();
             delegate.collectParts(random, output);
-            if (properties.portalFaces() != PortalFaces.ALL) {
-                for (int i = start; i < output.size(); i++) output.set(i, new ForcedPart(output.get(i), properties));
-            }
+            wrapParts(output, start);
         }
 
         @Override
@@ -215,13 +210,21 @@ public final class MusaRenderLayers {
                 *///?} else {
                 List<BlockModelPart> output) {
                 //?}
-            //? if >=26.1 {
-            /*List<BlockStateModelPart> parts = new ArrayList<>();
-            *///?} else {
-            List<BlockModelPart> parts = new ArrayList<>();
-            //?}
-            delegate.collectParts(level, pos, state, random, parts);
-            for (var part : parts) output.add(new ForcedPart(part, properties));
+            int start = output.size();
+            delegate.collectParts(level, pos, state, random, output);
+            wrapParts(output, start);
+        }
+
+        private void wrapParts(
+                //? if >=26.1 {
+                /*List<BlockStateModelPart> parts,
+                *///?} else {
+                List<BlockModelPart> parts,
+                //?}
+                int start) {
+            for (int i = start; i < parts.size(); i++) {
+                parts.set(i, new ForcedPart(parts.get(i), properties));
+            }
         }
 
         //? if >=26.1 {
@@ -246,34 +249,7 @@ public final class MusaRenderLayers {
         //? if >=1.21.5 {
         @Override
         public List<BakedQuad> getQuads(Direction face) {
-            //? if >=26.1 {
-            /*List<BakedQuad> source = filterPortalFaces(original.getQuads(face), properties), result = null;
-            for (int i = 0; i < source.size(); i++) {
-                BakedQuad quad = source.get(i);
-                BakedQuad.MaterialInfo material = material(quad.materialInfo(), properties);
-                if (material == quad.materialInfo()) continue;
-                if (result == null) result = new ArrayList<>(source);
-                result.set(
-                        i,
-                        new BakedQuad(
-                                quad.position0(),
-                                quad.position1(),
-                                quad.position2(),
-                                quad.position3(),
-                                quad.packedUV0(),
-                                quad.packedUV1(),
-                                quad.packedUV2(),
-                                quad.packedUV3(),
-                                quad.direction(),
-                                material,
-                                quad.bakedNormals(),
-                                quad.bakedColors()));
-            }
-            return result == null ? source : List.copyOf(result);
-            *///?} else {
-            List<BakedQuad> quads = filterPortalFaces(original.getQuads(face), properties);
-            return properties.noShade() ? withoutShade(quads) : quads;
-            //?}
+            return applyProperties(original.getQuads(face), properties);
         }
 
         @Override
@@ -324,24 +300,25 @@ public final class MusaRenderLayers {
     *///?}
         //? if <1.21.5 {
         /*private final Properties properties;
-        private final BakedModel portalModel;
 
         ForcedBakedModel(BakedModel original, Properties properties) {
             super(original);
             this.properties = properties;
-            this.portalModel = properties.portalFaces() == PortalFaces.BASE
-                    ? new ForcedBakedModel(original, properties.overlay()) : null;
         }
 
         @Override
         public List<BakedQuad> getQuads(BlockState state, Direction face, RandomSource random) {
-            return filterPortalFaces(super.getQuads(state, face, random), properties);
+            return applyProperties(super.getQuads(state, face, random), properties);
         }
 
         @Override
         public List<BakedQuad> getQuads(BlockState state, Direction face, RandomSource random, ModelData data, RenderType type) {
-            List<BakedQuad> quads = filterPortalFaces(super.getQuads(state, face, random, data, type), properties);
-            return properties.noShade() ? withoutShade(quads) : quads;
+            return applyProperties(super.getQuads(state, face, random, data, type), properties);
+        }
+
+        @Override
+        public boolean useAmbientOcclusion() {
+            return !properties.noAo() && super.useAmbientOcclusion();
         }
 
         @Override
@@ -376,19 +353,6 @@ public final class MusaRenderLayers {
     }
     *///?}
 
-    //? if <26.1 {
-    private static List<BakedQuad> withoutShade(List<BakedQuad> source) {
-        List<BakedQuad> result = null;
-        for (int i = 0; i < source.size(); i++) {
-            BakedQuad quad = source.get(i);
-            if (!shaded(quad)) continue;
-            if (result == null) result = new ArrayList<>(source);
-            result.set(i, copyWithoutShade(quad));
-        }
-        return result == null ? source : List.copyOf(result);
-    }
-
-    //?}
     //? if >=1.21.5 <26.1 {
     private static boolean shaded(BakedQuad quad) {
         return quad.shade();

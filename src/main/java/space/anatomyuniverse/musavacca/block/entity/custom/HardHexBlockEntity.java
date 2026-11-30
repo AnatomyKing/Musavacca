@@ -13,6 +13,12 @@ import space.anatomyuniverse.musavacca.block.entity.ModBlockEntities;
 import space.anatomyuniverse.musavacca.component.ModDataComponents;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints.HexSource;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints;
+import space.anatomyuniverse.musavacca.tint.BlockTintData;
+//? if >=1.21.5 {
+import net.neoforged.neoforge.model.data.ModelData;
+//?} else {
+/*import net.neoforged.neoforge.client.model.data.ModelData;
+*///?}
 //? if >=1.21.6 {
 import net.minecraft.world.level.storage.ValueOutput;
 //?}
@@ -20,6 +26,11 @@ import net.minecraft.world.level.storage.ValueOutput;
 public class HardHexBlockEntity extends BlockEntity implements HexSource {
     public HardHexBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.HARD_HEX_BLOCK_ENTITY.get(), pos, state);
+    }
+
+    @Override
+    public ModelData getModelData() {
+        return new BlockTintData(null, this.getHexColor()).modelData();
     }
 
     @Override

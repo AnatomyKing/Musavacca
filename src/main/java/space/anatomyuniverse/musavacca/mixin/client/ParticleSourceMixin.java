@@ -2,6 +2,7 @@ package space.anatomyuniverse.musavacca.mixin.client;
 
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
+import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import org.spongepowered.asm.mixin.Mixin;
@@ -43,7 +44,16 @@ public abstract class ParticleSourceMixin extends Particle implements TintedPart
 
     @Override
     public Particle musavacca$wrap(ParticleTint tint) {
-        return this.sprite == null ? this : new TintedParticle(this.level, (SingleQuadParticle) (Object) this, this.sprite, tint);
+        if (this.sprite == null || !tint.matchesSprite(this.sprite)) return this;
+        //? if >=1.21.9 {
+        /*if (this.getGroup() != ParticleRenderType.SINGLE_QUADS) return this;
+        *///?} else {
+        ParticleRenderType type = this.getRenderType();
+        if (type == ParticleRenderType.NO_RENDER || type == ParticleRenderType.CUSTOM) return this;
+        if (type != ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT
+                && type != ParticleRenderType.PARTICLE_SHEET_OPAQUE && type != ParticleRenderType.TERRAIN_SHEET) return this;
+        //?}
+        return new TintedParticle(this.level, (SingleQuadParticle) (Object) this, this.sprite, tint);
     }
 
     @Override

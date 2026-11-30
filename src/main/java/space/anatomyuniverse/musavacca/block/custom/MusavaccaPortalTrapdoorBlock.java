@@ -1,6 +1,7 @@
 package space.anatomyuniverse.musavacca.block.custom;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.RandomSource;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -35,6 +36,7 @@ import space.anatomyuniverse.musavacca.block.custom.logic.MusavaccaPortalTrapdoo
 import space.anatomyuniverse.musavacca.block.custom.logic.PearlSlotIgnition;
 import space.anatomyuniverse.musavacca.block.entity.custom.MusavaccaPortalTrapdoorBlockEntity;
 import space.anatomyuniverse.musavacca.item.ModItems;
+import space.anatomyuniverse.musavacca.particle.ModParticleTypes;
 import space.anatomyuniverse.musavacca.trapdoor.MusavaccaTrapdoorTeleport;
 import space.anatomyuniverse.musavacca.trapdoor.MusavaccaTrapdoorTeleportNetwork;
 import space.anatomyuniverse.musavacca.trapdoor.MusavaccaTrapdoorTeleportTransform;
@@ -81,6 +83,20 @@ public final class MusavaccaPortalTrapdoorBlock extends TrapDoorBlock implements
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return super.getShape(state, level, pos, context);
+    }
+
+    @Override
+    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
+        if (!MusavaccaPortalTrapdoorHitboxes.hasOpenPortal(state) || random.nextFloat() > 0.35F) return;
+        AABB panel = MusavaccaPortalTrapdoorHitboxes.portalPanel(state).bounds();
+        double x = pos.getX() + panel.minX + random.nextDouble() * panel.getXsize();
+        double z = pos.getZ() + panel.minZ + random.nextDouble() * panel.getZsize();
+        double dx = (random.nextFloat() - 0.5D) * 0.5D;
+        double dz = (random.nextFloat() - 0.5D) * 0.5D;
+        int side = random.nextInt(2) * 2 - 1;
+        double y = pos.getY() + (panel.minY + panel.maxY) * 0.5D + 0.25D * side;
+        double dy = random.nextFloat() * 2.0F * side;
+        level.addParticle(ModParticleTypes.PEARL_G.get(), x, y, z, dx, dy, dz);
     }
 
     //? if >=1.21.2 {

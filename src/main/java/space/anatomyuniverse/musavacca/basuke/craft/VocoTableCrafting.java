@@ -14,7 +14,6 @@ import space.anatomyuniverse.musavacca.basuke.craft.VocoTableCraftingRecipes.Rec
 import space.anatomyuniverse.musavacca.block.custom.VocoTableBlock;
 import space.anatomyuniverse.musavacca.block.custom.logic.GlinsterLogic;
 import space.anatomyuniverse.musavacca.block.entity.custom.VocoTableBlockEntity;
-import space.anatomyuniverse.musavacca.component.ModDataComponents;
 import space.anatomyuniverse.musavacca.entity.mob.basuke.Basuke;
 
 public final class VocoTableCrafting {
@@ -40,7 +39,7 @@ public final class VocoTableCrafting {
         if (displayedStack.isEmpty()) return null;
         Recipe recipe = VocoTableCraftingRecipes.findMatchingRecipe(level, displayedStack, edibleStack);
         if (recipe == null) return null;
-        ItemStack resultStack = recipe.createResultStack(displayedStack);
+        ItemStack resultStack = recipe.createResultStack();
         long count = (long) tableBe.getDisplayedItemCount() * recipe.resultCount();
         if (count > Integer.MAX_VALUE || (count > 1 && resultStack.getMaxStackSize() <= 1)) return null;
         return recipe;
@@ -53,11 +52,9 @@ public final class VocoTableCrafting {
         if (!(level.getBlockEntity(tablePos) instanceof VocoTableBlockEntity tableBe)) {
             return false;
         }
-        if (!recipe.equals(findActiveRecipe(basuke, level, edibleStack))) return false;
-        ItemStack resultStack = recipe.createResultStack(tableBe.getDisplayedItem());
+        if (!recipe.sameAs(findActiveRecipe(basuke, level, edibleStack))) return false;
+        ItemStack resultStack = recipe.createResultStack();
         int count = tableBe.getDisplayedItemCount() * recipe.resultCount();
-        if (recipe.hexColorInject())
-            resultStack.set(ModDataComponents.HEX_COLOR.get(), edibleStack.get(ModDataComponents.HEX_COLOR.get()) & 0xFFFFFF);
         tableBe.setDisplayedItem(resultStack, count);
         edibleStack.shrink(1);
         basuke.setItemInHand(InteractionHand.MAIN_HAND, edibleStack.isEmpty() ? ItemStack.EMPTY : edibleStack);

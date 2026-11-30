@@ -39,7 +39,7 @@ public final class PearlIgniterEvents {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
         var player = event.getEntity();
-        if (!PearlIgniter.is(event.getItemStack()) || player.isSpectator() || !PearlIgniter.shouldOpenGui(event.getLevel(), player)) return;
+        if (!PearlIgniter.is(event.getItemStack()) || player.isSpectator() || !PearlIgniter.shouldOpenGui(player)) return;
         PearlIgniter.ensureDefaultColorComponent(event.getItemStack());
         if (player instanceof ServerPlayer serverPlayer) PearlIgniter.openGui(serverPlayer, event.getHand(), event.getItemStack());
         //? if >=1.21.2 {

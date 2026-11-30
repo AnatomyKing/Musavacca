@@ -65,10 +65,6 @@ public final class PearlIgniter {
     }
     //?}
 
-    public static void configure(ItemStack stack) {
-        stack.applyComponents(configuration().build());
-    }
-
     private static DataComponentPatch recipeComponents() {
         return configuration().set(ModDataComponents.HEX_COLOR.get(), MusavaccaTints.DEFAULT_TINT).build();
     }
@@ -95,7 +91,7 @@ public final class PearlIgniter {
         return hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND;
     }
 
-    public static boolean shouldOpenGui(Level level, Player player) {
+    public static boolean shouldOpenGui(Player player) {
         return player.pick(player.blockInteractionRange(), 1.0F, false).getType() == HitResult.Type.MISS;
     }
 

@@ -6,8 +6,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.ItemLike;
 import space.anatomyuniverse.musavacca.data.recipes.RecipeDSL;
 
-import java.util.ArrayList;
-import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.Objects;
 //? if >=1.21.11 {
 /*import net.minecraft.resources.Identifier;
@@ -21,9 +21,9 @@ public final class StonecuttingFamily {
     private RecipeCategory category;
     private ItemLike primaryResult;
     private int count = 1;
-    private final List<ItemLike> variants = new ArrayList<>();
-    private final List<ItemLike> unlockItems = new ArrayList<>();
-    private final List<TagKey<Item>> unlockTags = new ArrayList<>();
+    private final Set<Item> variants = new LinkedHashSet<>();
+    private final Set<Item> unlockItems = new LinkedHashSet<>();
+    private final Set<TagKey<Item>> unlockTags = new LinkedHashSet<>();
     private boolean interchangeable;
 
     public StonecuttingFamily(RecipeDSL dsl) {
@@ -40,10 +40,7 @@ public final class StonecuttingFamily {
     }
 
     public StonecuttingFamily variant(ItemLike result) {
-        Objects.requireNonNull(result, "result");
-        if (!containsItem(this.variants, result)) {
-            this.variants.add(result);
-        }
+        this.variants.add(Objects.requireNonNull(result, "result").asItem());
         return this;
     }
 
@@ -63,19 +60,13 @@ public final class StonecuttingFamily {
     public StonecuttingFamily unlockedByHas(ItemLike... items) {
         Objects.requireNonNull(items, "items");
         for (ItemLike item : items) {
-            Objects.requireNonNull(item, "item");
-            if (!containsItem(this.unlockItems, item)) {
-                this.unlockItems.add(item);
-            }
+            this.unlockItems.add(Objects.requireNonNull(item, "item").asItem());
         }
         return this;
     }
 
     public StonecuttingFamily unlockedByHas(TagKey<Item> tag) {
-        Objects.requireNonNull(tag, "tag");
-        if (!this.unlockTags.contains(tag)) {
-            this.unlockTags.add(tag);
-        }
+        this.unlockTags.add(Objects.requireNonNull(tag, "tag"));
         return this;
     }
 
@@ -90,7 +81,9 @@ public final class StonecuttingFamily {
     //?}
         Objects.requireNonNull(id, "id");
         requireConfigured();
-        List<ItemLike> results = familyResults();
+        Set<Item> results = new LinkedHashSet<>();
+        results.add(this.primaryResult.asItem());
+        results.addAll(this.variants);
         saveRecipe(this.input, this.primaryResult, this.count, id);
         for (ItemLike result : results) {
             if (sameItem(result, this.primaryResult)) continue;
@@ -99,11 +92,9 @@ public final class StonecuttingFamily {
         if (!this.interchangeable) return;
         if (!(this.input instanceof ItemLike familyRoot))
             throw new IllegalStateException("Interchangeable stonecutting families require an ItemLike input");
-        List<ItemLike> family = new ArrayList<>();
-        addUnique(family, familyRoot);
-        for (ItemLike result : results) {
-            addUnique(family, result);
-        }
+        Set<Item> family = new LinkedHashSet<>();
+        family.add(familyRoot.asItem());
+        family.addAll(results);
         for (ItemLike familyInput : family) {
             if (sameItem(familyInput, familyRoot)) continue;
             for (ItemLike familyResult : family) {
@@ -115,15 +106,6 @@ public final class StonecuttingFamily {
                         siblingId(id, RecipeDSL.keyOf(familyResult) + "_from_" + RecipeDSL.keyOf(familyInput)));
             }
         }
-    }
-
-    private List<ItemLike> familyResults() {
-        List<ItemLike> results = new ArrayList<>();
-        addUnique(results, this.primaryResult);
-        for (ItemLike variant : this.variants) {
-            addUnique(results, variant);
-        }
-        return results;
     }
 
     //? if >=1.21.11 {
@@ -154,19 +136,6 @@ public final class StonecuttingFamily {
         *///?} else {
         return ResourceLocation.fromNamespaceAndPath(base.getNamespace(), folder + name);
         //?}
-    }
-
-    private static void addUnique(List<ItemLike> items, ItemLike item) {
-        if (!containsItem(items, item)) {
-            items.add(item);
-        }
-    }
-
-    private static boolean containsItem(List<ItemLike> items, ItemLike item) {
-        for (ItemLike existing : items) {
-            if (sameItem(existing, item)) return true;
-        }
-        return false;
     }
 
     private static boolean sameItem(ItemLike first, ItemLike second) {

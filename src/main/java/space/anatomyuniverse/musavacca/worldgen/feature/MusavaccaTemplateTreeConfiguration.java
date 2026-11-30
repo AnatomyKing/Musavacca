@@ -59,12 +59,8 @@ public record MusavaccaTemplateTreeConfiguration(List<TemplateBlock> blocks)
                                 .apply(instance, TemplateBlockState::new));
 
         public BlockState resolve() {
-            //? if >=1.21.2 {
-            Block block = BuiltInRegistries.BLOCK.getValue(this.Name);
-            //?} else {
-            /*Block block = BuiltInRegistries.BLOCK.get(this.Name);
-            *///?}
-            if (block == null) throw new IllegalStateException("Unknown block in Musavacca tree template: " + this.Name);
+            Block block = BuiltInRegistries.BLOCK.getOptional(this.Name)
+                    .orElseThrow(() -> new IllegalStateException("Unknown block in Musavacca tree template: " + this.Name));
             BlockState state = block.defaultBlockState();
             for (Map.Entry<String, String> entry : this.Properties.entrySet()) {
                 state = applyProperty(state, entry.getKey(), entry.getValue());

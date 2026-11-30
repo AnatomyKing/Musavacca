@@ -117,6 +117,10 @@ final class BlockFamily {
             return parts;
         }
 
+        public final List<? extends ModelRule<?, ?>> rules() {
+            return mode == ModelMode.MODELS ? models : parts;
+        }
+
         public final Rotations.Spec rotations() {
             return rotations;
         }

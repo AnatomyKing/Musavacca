@@ -6,15 +6,13 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import space.anatomyuniverse.musavacca.data.models.newgen.BlockFamily.ModelMode;
+import org.joml.Quaternionf;
 import space.anatomyuniverse.musavacca.tint.ArmorTrimItemTintSource;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 //? if >=1.21.11 {
 /*import net.minecraft.resources.Identifier;
 *///?} else {
@@ -33,10 +31,6 @@ final class NewgenModels {
 
     //?}
     private record Key(Models.Source source, int tintIndex) {}
-
-    private record ItemRootKey(Item item, String source, int x, int y) {}
-
-    private final Set<ItemRootKey> itemRoots = new HashSet<>();
 
     //? if >=1.21.11 {
     /*private record RootYKey(Block owner, Identifier parent, float yDegrees) {}
@@ -121,7 +115,7 @@ final class NewgenModels {
     *///?} else {
     private static ResourceLocation rootTransformId(Block owner, ResourceLocation parent, float yDegrees) {
     //?}
-        String parentKey = parent.getNamespace() + "_" + parent.getPath().replace('/', '_');
+        String parentKey = parent.getNamespace() + "/" + parent.getPath();
         return ModelLocations.blockModel(owner, "_decoration/" + parentKey + "_rot_" + degreeKey(yDegrees));
     }
 
@@ -244,8 +238,7 @@ final class NewgenModels {
             if (blockDefinition == null)
                 throw new IllegalStateException("No NewGen block definition for " + blockItem.getBlock() + " used by " + item);
             BlockState state = SimpleItems.blockState(item);
-            List<? extends BlockFamily.ModelRule<?, ?>> rules =
-                    blockDefinition.mode() == ModelMode.MODELS ? blockDefinition.models() : blockDefinition.parts();
+            var rules = blockDefinition.rules();
             for (BlockFamily.ModelRule<?, ?> part : rules) {
                 if (!part.conditions().matches(state)) continue;
                 if (!(part.source() instanceof Models.Source source))
@@ -278,17 +271,14 @@ final class NewgenModels {
     *///?} else {
     private ResourceLocation itemRotation(Item item, ResourceLocation parent, int x, int y) {
     //?}
-        String source = parent.getNamespace() + "_" + parent.getPath().replace('/', '_');
-        var id = ModelLocations.itemModel(item, "part_" + source + "_x" + x + "_y" + y);
-        if (!itemRoots.add(new ItemRootKey(item, source, x, y))) return id;
+        String source = parent.getNamespace() + "/" + parent.getPath();
+        var id = ModelLocations.itemModel(item, "part/" + source + "_x" + x + "_y" + y);
         JsonObject root = new JsonObject();
         root.addProperty("parent", parent.toString());
         JsonObject transform = new JsonObject();
         transform.addProperty("origin", "center");
-        JsonObject rotation = new JsonObject();
-        if (x != 0) rotation.addProperty("x", x);
-        if (y != 0) rotation.addProperty("y", y);
-        transform.add("rotation", rotation);
+        Quaternionf rotation = new Quaternionf().rotationYXZ((float) Math.toRadians(-y), (float) Math.toRadians(-x), 0);
+        transform.add("rotation", vector(rotation.x(), rotation.y(), rotation.z(), rotation.w()));
         root.add("transform", transform);
         return output.model(id, root);
     }

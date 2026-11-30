@@ -94,7 +94,7 @@ public class PearlPortalBlock extends Block implements Portal, EntityBlock {
 
     @Override
     protected RenderShape getRenderShape(BlockState state) {
-        return RenderShape.INVISIBLE;
+        return RenderShape.MODEL;
     }
 
     @Override

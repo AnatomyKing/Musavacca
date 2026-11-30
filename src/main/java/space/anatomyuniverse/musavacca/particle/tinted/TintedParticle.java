@@ -1,5 +1,6 @@
 package space.anatomyuniverse.musavacca.particle.tinted;
 
+import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.SingleQuadParticle;
@@ -22,6 +23,7 @@ import net.minecraft.core.particles.ParticleLimit;
 *///?} else {
 import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.core.particles.ParticleGroup;
+import net.minecraft.world.phys.AABB;
 //?}
 
 public final class TintedParticle extends SingleQuadParticle {
@@ -29,6 +31,7 @@ public final class TintedParticle extends SingleQuadParticle {
     private final Source source;
     private final ParticleTint tint;
     private TextureAtlasSprite paletteSprite;
+    private boolean tintFrame;
     private SpriteTintLayers.Tones tones;
     private TextureAtlasSprite[] layers;
     private int[] colors;
@@ -54,22 +57,24 @@ public final class TintedParticle extends SingleQuadParticle {
     private void updatePalette() {
         if (paletteSprite == sprite) return;
         paletteSprite = sprite;
-        var data = SpriteTintLayers.layers(sprite);
+        tintFrame = sprite != null && tint.matchesSprite(sprite);
+        var data = tintFrame ? SpriteTintLayers.layers(sprite, tint.settings().dynamic()) : null;
         layers = data == null ? null : data.sprites();
         if (layers == null) {
             tones = null;
             colors = null;
         } else if (tones != data.tones()) {
             tones = data.tones();
-            colors = tint.palette(tones);
+            colors = SpriteTintLayers.palette(tint.color(), tint.settings(), tones);
+            if (colors == null || colors.length != layers.length) tintFrame = false;
         }
     }
 
     @Override
     public void tick() {
-        this.original.tick();
+        if (this.original.isAlive()) this.original.tick();
         if (!this.original.isAlive()) {
-            this.remove();
+            super.remove();
             return;
         }
         this.source.musavacca$copyTo(this);
@@ -78,7 +83,7 @@ public final class TintedParticle extends SingleQuadParticle {
     @Override
     public void remove() {
         super.remove();
-        this.original.remove();
+        if (this.original.isAlive()) this.original.remove();
     }
 
     public void copyState(
@@ -140,52 +145,62 @@ public final class TintedParticle extends SingleQuadParticle {
 
     @Override
     //? if >=1.21.9 {
+    /*public void extract(QuadParticleRenderState output, Camera camera, float partialTick) {
+        updatePalette();
+        if (tintFrame) super.extract(output, camera, partialTick);
+        else original.extract(output, camera, partialTick);
+    }
+    *///?} else {
+    public void render(VertexConsumer output, Camera camera, float partialTick) {
+        updatePalette();
+        if (tintFrame) super.render(output, camera, partialTick);
+        else original.render(output, camera, partialTick);
+    }
+    //?}
+
+    @Override
+    //? if >=1.21.9 {
     /*protected void extractRotatedQuad(QuadParticleRenderState output, Quaternionf rotation, float x, float y, float z, float partialTick) {
     *///?} else {
     protected void renderRotatedQuad(VertexConsumer output, Quaternionf rotation, float x, float y, float z, float partialTick) {
     //?}
-        updatePalette();
-        float u0 = this.source.musavacca$u0(), u1 = this.source.musavacca$u1();
-        float v0 = this.source.musavacca$v0(), v1 = this.source.musavacca$v1();
-        if (layers != null) {
-            float minU = this.sprite.getU0(), minV = this.sprite.getV0();
-            float width = this.sprite.getU1() - minU, height = this.sprite.getV1() - minV;
-            u0 = (u0 - minU) / width;
-            u1 = (u1 - minU) / width;
-            v0 = (v0 - minV) / height;
-            v1 = (v1 - minV) / height;
-        } else {
-            this.renderU0 = u0;
-            this.renderU1 = u1;
-            this.renderV0 = v0;
-            this.renderV1 = v1;
-        }
-        this.renderSize = this.original.getQuadSize(partialTick);
-        this.renderLight = this.source.musavacca$light(partialTick);
-        this.rendering = true;
+        float minU = sprite.getU0(), minV = sprite.getV0();
+        float width = sprite.getU1() - minU, height = sprite.getV1() - minV;
+        float u0 = (source.musavacca$u0() - minU) / width;
+        float u1 = (source.musavacca$u1() - minU) / width;
+        float v0 = (source.musavacca$v0() - minV) / height;
+        float v1 = (source.musavacca$v1() - minV) / height;
+        renderSize = original.getQuadSize(partialTick);
+        renderLight = source.musavacca$light(partialTick);
+        rendering = true;
         try {
-            for (int i = 0; i < (layers == null ? 1 : layers.length); i++) {
-                if (layers != null) {
-                    TextureAtlasSprite layer = layers[i];
-                    if (layer == null) continue;
-                    float minU = layer.getU0(), minV = layer.getV0();
-                    float width = layer.getU1() - minU, height = layer.getV1() - minV;
-                    this.renderU0 = minU + u0 * width;
-                    this.renderU1 = minU + u1 * width;
-                    this.renderV0 = minV + v0 * height;
-                    this.renderV1 = minV + v1 * height;
-                }
-                int rgb = layers == null ? tint.rgb() : colors[i];
-                this.setColor(((rgb >>> 16) & 255) / 255.0F, ((rgb >>> 8) & 255) / 255.0F, (rgb & 255) / 255.0F);
-                //? if >=1.21.9 {
-                /*super.extractRotatedQuad(output, rotation, x, y, z, partialTick);
-                *///?} else {
-                super.renderRotatedQuad(output, rotation, x, y, z, partialTick);
-                //?}
+            for (int i = 0; i < layers.length; i++) {
+                TextureAtlasSprite layer = layers[i];
+                if (layer == null) continue;
+                renderU0 = layer.getU(u0);
+                renderU1 = layer.getU(u1);
+                renderV0 = layer.getV(v0);
+                renderV1 = layer.getV(v1);
+                drawLayer(output, rotation, x, y, z, partialTick, colors[i]);
             }
         } finally {
-            this.rendering = false;
+            rendering = false;
         }
+    }
+
+    private void drawLayer(
+            //? if >=1.21.9 {
+            /*QuadParticleRenderState output,
+            *///?} else {
+            VertexConsumer output,
+            //?}
+            Quaternionf rotation, float x, float y, float z, float partialTick, int rgb) {
+        setColor(((rgb >>> 16) & 255) / 255.0F, ((rgb >>> 8) & 255) / 255.0F, (rgb & 255) / 255.0F);
+        //? if >=1.21.9 {
+        /*super.extractRotatedQuad(output, rotation, x, y, z, partialTick);
+        *///?} else {
+        super.renderRotatedQuad(output, rotation, x, y, z, partialTick);
+        //?}
     }
 
     @Override
@@ -201,12 +216,8 @@ public final class TintedParticle extends SingleQuadParticle {
     /*@Override
     protected Layer getLayer() {
         //? if >=26.1 {
-        /^if (this.sprite.atlasLocation().equals(TextureAtlas.LOCATION_ITEMS)) return Layer.TRANSLUCENT_ITEMS;
-        return this.sprite.atlasLocation().equals(TextureAtlas.LOCATION_BLOCKS) ? Layer.TRANSLUCENT_TERRAIN : Layer.TRANSLUCENT;
+        /^return this.sprite.atlasLocation().equals(TextureAtlas.LOCATION_BLOCKS) ? Layer.TRANSLUCENT_TERRAIN : Layer.TRANSLUCENT;
         ^///?} else {
-        //? if >=1.21.11 {
-        /^if (this.sprite.atlasLocation().equals(TextureAtlas.LOCATION_ITEMS)) return Layer.ITEMS;
-        ^///?}
         return this.sprite.atlasLocation().equals(TextureAtlas.LOCATION_BLOCKS) ? Layer.TERRAIN : Layer.TRANSLUCENT;
         //?}
     }
@@ -217,10 +228,15 @@ public final class TintedParticle extends SingleQuadParticle {
     }
     *///?} else {
     @Override
+    public AABB getRenderBoundingBox(float partialTick) {
+        return this.original.getRenderBoundingBox(partialTick);
+    }
+
+    @Override
     public ParticleRenderType getRenderType() {
-        return this.original.getRenderType() == ParticleRenderType.TERRAIN_SHEET
-                ? ParticleRenderType.TERRAIN_SHEET
-                : ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+        ParticleRenderType originalType = this.original.getRenderType();
+        if (originalType == ParticleRenderType.TERRAIN_SHEET || this.sprite == null || !tint.matchesSprite(this.sprite)) return originalType;
+        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
     }
 
     @Override

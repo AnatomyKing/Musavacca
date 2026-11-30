@@ -41,11 +41,6 @@ public final class ShapedCrafting {
         return this;
     }
 
-    public ShapedCrafting group(String group) {
-        this.builder.group(group);
-        return this;
-    }
-
     public ShapedCrafting unlockedByHas(ItemLike... items) {
         for (ItemLike item : items) {
             this.builder.unlockedBy(RecipeDSL.hasName(item), this.dsl.unlocker().item(item));

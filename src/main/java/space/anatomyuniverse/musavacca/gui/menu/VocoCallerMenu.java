@@ -26,7 +26,9 @@ public final class VocoCallerMenu extends VocoDialerMenu {
     private final ItemStack openingPhoneReference;
 
     public VocoCallerMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf buffer) {
-        this(containerId, buffer.readInt(), VocoCallerPhonebook.of(readAddresses(buffer), readAddresses(buffer)), -1, ItemStack.EMPTY);
+        this(containerId, buffer.readInt(),
+                VocoCallerPhonebook.of(VocoCallerPhonebook.readFixedAddresses(buffer), VocoCallerPhonebook.readFixedAddresses(buffer)),
+                -1, ItemStack.EMPTY);
     }
 
     private VocoCallerMenu(int containerId, int phoneHex, VocoCallerPhonebook phonebook, int openingSlot, ItemStack openingPhoneReference) {
@@ -53,8 +55,8 @@ public final class VocoCallerMenu extends VocoDialerMenu {
                         Component.literal("Voco Caller")),
                 buffer -> {
                     buffer.writeInt(phoneHex);
-                    writeAddresses(buffer, phonebook.recentArray());
-                    writeAddresses(buffer, phonebook.savedArray());
+                    VocoCallerPhonebook.writeFixedAddresses(buffer, phonebook.recentArray());
+                    VocoCallerPhonebook.writeFixedAddresses(buffer, phonebook.savedArray());
                 });
     }
 
@@ -118,21 +120,6 @@ public final class VocoCallerMenu extends VocoDialerMenu {
             if (inventory.getItem(slot) == phone) return slot;
         }
         return -1;
-    }
-
-    private static int[] readAddresses(RegistryFriendlyByteBuf buffer) {
-        int[] result = new int[VocoCallerPhonebook.ROW_COUNT];
-        for (int row = 0; row < result.length; row++) {
-            result[row] = buffer.readInt();
-        }
-        return result;
-    }
-
-    private static void writeAddresses(RegistryFriendlyByteBuf buffer, int[] values) {
-        for (int row = 0; row < VocoCallerPhonebook.ROW_COUNT; row++) {
-            int value = values != null && row < values.length ? values[row] : VocoCallerPhonebook.EMPTY;
-            buffer.writeInt(value < 0 ? VocoCallerPhonebook.EMPTY : value & 0xFFFFFF);
-        }
     }
 
     @Override

@@ -13,8 +13,10 @@ import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import space.anatomyuniverse.musavacca.MusaCore;
 import space.anatomyuniverse.musavacca.block.custom.*;
+import space.anatomyuniverse.musavacca.item.custom.ImbuedReplicaItem;
 
 import java.util.Set;
+import java.util.stream.Stream;
 
 public final class ModBlocks {
     public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MusaCore.MOD_ID);
@@ -594,6 +596,26 @@ public final class ModBlocks {
                                             .pushReaction(PushReaction.NORMAL)
                                             //?}
             ));
+    public static final DeferredBlock<ImbuedBlock> IMBUED_BLOCK =
+            BLOCKS.registerBlock("imbued_block", props -> new ImbuedBlock(imbuedProperties(props)));
+    public static final DeferredBlock<ImbuedShape.Stairs> IMBUED_STAIRS =
+            BLOCKS.registerBlock("imbued_stairs", props -> new ImbuedShape.Stairs(imbuedProperties(props)));
+    public static final DeferredBlock<ImbuedShape.Slab> IMBUED_SLAB =
+            BLOCKS.registerBlock("imbued_slab", props -> new ImbuedShape.Slab(imbuedProperties(props)));
+
+    public static Stream<Block> imbuedBlocks() {
+        return Stream.of(IMBUED_BLOCK.get(), IMBUED_STAIRS.get(), IMBUED_SLAB.get());
+    }
+
+    private static BlockBehaviour.Properties imbuedProperties(BlockBehaviour.Properties props) {
+        return props.strength(1.5F, 6.0F).sound(SoundType.STONE).dynamicShape().noOcclusion()
+                //? if >=26.3 {
+                /*.pushReaction(PushReaction.IMMOVEABLE);
+                *///?} else {
+                .pushReaction(PushReaction.BLOCK);
+                //?}
+    }
+
     public static final DeferredBlock<PearlCandleBlock> PEARL_CANDLE =
             BLOCKS.registerBlock("pearl_candle", props -> new PearlCandleBlock(pearlFlameProperties(props)
                     .lightLevel(PearlCandleBlock::candleLightLevel)));
@@ -673,6 +695,9 @@ public final class ModBlocks {
     private static final Set<DeferredBlock<? extends Block>> SKIP_BLOCK_ITEMS =
             Set.of(
                     PEARL_FIRE,
+                    IMBUED_BLOCK,
+                    IMBUED_STAIRS,
+                    IMBUED_SLAB,
                     MUSAVACCA_EGG,
                     MUSAVACCA_SPROUT,
                     MUSAVACCA_SUCKER,
@@ -687,6 +712,7 @@ public final class ModBlocks {
                     BANANA_PEARL_DUST);
 
     static {
+        ITEMS.registerItem("imbued_block", props -> new ImbuedReplicaItem(IMBUED_BLOCK.get(), props));
         BLOCKS.getEntries()
                 .forEach(entry -> {
                     if (!SKIP_BLOCK_ITEMS.contains(entry)) {

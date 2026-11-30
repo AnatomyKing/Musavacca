@@ -12,12 +12,12 @@ public final class ParticleCapture {
     private ParticleCapture() {}
 
     private static final class Scope {
-        private final ParticleTint tint;
+        @Nullable private final ParticleTint tint;
         private Vec3 offset;
 
         private Scope(@Nullable ParticleTint tint, Vec3 offset) {
             this.tint = tint;
-            this.offset = canonicalOffset(offset);
+            this.offset = offset;
         }
     }
 
@@ -29,7 +29,9 @@ public final class ParticleCapture {
     }
 
     public static <T> T call(@Nullable ParticleTint tint, Vec3 offset, Supplier<T> emit) {
+        offset = canonicalOffset(offset);
         Scope previous = CURRENT.get();
+        if (previous == null && tint == null && offset == Vec3.ZERO) return emit.get();
         CURRENT.set(new Scope(tint, offset));
         try {
             return emit.get();
@@ -53,12 +55,13 @@ public final class ParticleCapture {
         return offset.x == 0 && offset.y == 0 && offset.z == 0 ? Vec3.ZERO : offset;
     }
 
-    public static Particle wrap(Particle particle) {
+    @Nullable
+    public static Particle wrap(@Nullable Particle particle) {
         Scope scope = CURRENT.get();
-        if (scope == null) return particle;
+        if (scope == null || particle == null) return particle;
         ParticleTint tint = scope.tint;
         if (tint == null || !particle.isAlive() || particle instanceof TintedParticle
-                || !(particle instanceof TintedParticle.Source source) || !tint.matches(particle)) return particle;
+                || !(particle instanceof TintedParticle.Source source) || !tint.filter().test(particle)) return particle;
         return source.musavacca$wrap(tint);
     }
 }

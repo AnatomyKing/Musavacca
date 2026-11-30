@@ -55,9 +55,10 @@ public final class MusavaccaTemplateTreeFeature extends Feature<MusavaccaTemplat
         List<ResolvedBlock> resolvedBlocks = new ArrayList<>(config.blocks().size());
         for (MusavaccaTemplateTreeConfiguration.TemplateBlock templateBlock : config.blocks()) {
             BlockPos targetPos = origin.offset(templateBlock.offset());
-            BlockState targetState = templateBlock.state().resolve();
-            if (!canReplace(level, targetPos)) return false;
-            resolvedBlocks.add(new ResolvedBlock(targetPos, targetState));
+            if (level.isOutsideBuildHeight(targetPos.getY()) || !level.ensureCanWrite(targetPos) || !canReplace(level, targetPos)) {
+                return false;
+            }
+            resolvedBlocks.add(new ResolvedBlock(targetPos, templateBlock.state().resolve()));
         }
         for (ResolvedBlock block : resolvedBlocks) {
             level.setBlock(block.pos(), block.state(), Block.UPDATE_ALL);

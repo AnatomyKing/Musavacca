@@ -4,9 +4,13 @@ import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.FoliageColor;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import space.anatomyuniverse.musavacca.MusaCore;
+import space.anatomyuniverse.musavacca.block.ModBlocks;
 import space.anatomyuniverse.musavacca.component.ModDataComponents;
+import space.anatomyuniverse.musavacca.tint.BlockTintData;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints;
 
 import java.util.Objects;
@@ -139,7 +143,9 @@ public final class Tints {
         @Override
         public int blockColor(BlockState state, BlockAndTintGetter level, BlockPos pos, int tintIndex) {
             if (level == null || pos == null) return NO_TINT;
-            return MusavaccaTints.opaqueRgb(MusavaccaTints.blockEntityHexColor(level.getBlockEntity(pos)));
+            if (state.is(ModBlocks.MUSAVACCA_DOOR.get()) && state.getValue(DoorBlock.HALF) == DoubleBlockHalf.UPPER) pos = pos.below();
+            var data = level.getModelData(pos).get(BlockTintData.PROPERTY);
+            return data == null ? NO_TINT : MusavaccaTints.opaqueRgb(data.hex());
         }
 
         @Override

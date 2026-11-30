@@ -1,0 +1,12 @@
+{
+  "parent": "musavacca:block/voco_table_lit_receptor_corner",
+  "transform": {
+    "origin": "center",
+    "rotation": [
+      0.0,
+      -1.0,
+      0.0,
+      0.0
+    ]
+  }
+}

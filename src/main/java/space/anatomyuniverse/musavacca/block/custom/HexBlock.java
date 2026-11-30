@@ -6,6 +6,7 @@ package space.anatomyuniverse.musavacca.block.custom;
 
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -19,6 +20,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.BlockItemStateProperties;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
@@ -30,6 +32,8 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -41,6 +45,8 @@ import space.anatomyuniverse.musavacca.item.ModItems;
 import space.anatomyuniverse.musavacca.particle.ModParticleTypes;
 import space.anatomyuniverse.musavacca.particle.utils.HexColorParticleOptions;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints;
+
+import java.util.List;
 //? if <1.21.2 {
 /*import net.minecraft.world.ItemInteractionResult;
 *///?}
@@ -116,6 +122,29 @@ public class HexBlock extends Block implements EntityBlock, BonemealableBlock {
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         return SHAPE;
+    }
+
+    @Override
+    protected List<ItemStack> getDrops(BlockState state, LootParams.Builder builder) {
+        List<ItemStack> drops = super.getDrops(state, builder);
+        if (!(builder.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof HexBlockEntity flower)
+                || flower.hasHexColor()) return drops;
+        for (ItemStack stack : drops)
+            if (stack.is(this.asItem())) stack.set(ModDataComponents.HEX_COLOR.get(), MusavaccaTints.NO_TINT);
+        return drops;
+    }
+
+    @Override
+    //? if >=1.21.4 {
+    protected ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData) {
+    //?} else {
+    /*public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+    *///?}
+        ItemStack stack = new ItemStack(this);
+        stack.set(DataComponents.BLOCK_STATE, BlockItemStateProperties.EMPTY.with(CLIPPED, state.getValue(CLIPPED)));
+        if (level.getBlockEntity(pos) instanceof HexBlockEntity flower)
+            stack.set(ModDataComponents.HEX_COLOR.get(), flower.getHexColor());
+        return stack;
     }
 
     @Override
@@ -220,7 +249,7 @@ public class HexBlock extends Block implements EntityBlock, BonemealableBlock {
 
     private static int getParticleRgb(Level level, BlockPos pos) {
         BlockEntity be = level.getBlockEntity(pos);
-        if (be instanceof HexBlockEntity hexBe && hexBe.hasHexColor()) return hexBe.getHexColor();
+        if (be instanceof HexBlockEntity hexBe) return MusavaccaTints.rgb(hexBe.getHexColor());
         return MusavaccaTints.DEFAULT_TINT;
     }
 

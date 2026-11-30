@@ -9,6 +9,7 @@ import space.anatomyuniverse.musavacca.data.recipes.RecipeDSL;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Set;
 //? if >=1.21.11 {
@@ -21,8 +22,8 @@ public final class ShapelessCountFamily {
     private final RecipeDSL dsl;
     private final RecipeCategory category;
     private final List<Step> steps = new ArrayList<>();
-    private final List<ItemLike> unlockItems = new ArrayList<>();
-    private final List<TagKey<Item>> unlockTags = new ArrayList<>();
+    private final Set<Item> unlockItems = new LinkedHashSet<>();
+    private final Set<TagKey<Item>> unlockTags = new LinkedHashSet<>();
     private boolean reversible;
 
     public ShapelessCountFamily(RecipeDSL dsl, RecipeCategory category) {
@@ -57,19 +58,13 @@ public final class ShapelessCountFamily {
     public ShapelessCountFamily unlockedByHas(ItemLike... items) {
         Objects.requireNonNull(items, "items");
         for (ItemLike item : items) {
-            Objects.requireNonNull(item, "item");
-            if (!containsItem(this.unlockItems, item)) {
-                this.unlockItems.add(item);
-            }
+            this.unlockItems.add(Objects.requireNonNull(item, "item").asItem());
         }
         return this;
     }
 
     public ShapelessCountFamily unlockedByHas(TagKey<Item> tag) {
-        Objects.requireNonNull(tag, "tag");
-        if (!this.unlockTags.contains(tag)) {
-            this.unlockTags.add(tag);
-        }
+        this.unlockTags.add(Objects.requireNonNull(tag, "tag"));
         return this;
     }
 
@@ -124,13 +119,6 @@ public final class ShapelessCountFamily {
         if (count < 1)
             throw new IllegalArgumentException(
                     "Shapeless recipe result count for " + RecipeDSL.keyOf(result) + " must be >= 1, got " + count);
-    }
-
-    private static boolean containsItem(List<ItemLike> items, ItemLike item) {
-        for (ItemLike existing : items) {
-            if (sameItem(existing, item)) return true;
-        }
-        return false;
     }
 
     private static boolean sameItem(ItemLike first, ItemLike second) {

@@ -20,6 +20,12 @@ import space.anatomyuniverse.musavacca.door.MusavaccaDoorTeleportNetwork;
 import space.anatomyuniverse.musavacca.teleport.TeleportDeviceIdentity;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints.HexSource;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints;
+import space.anatomyuniverse.musavacca.tint.BlockTintData;
+//? if >=1.21.5 {
+import net.neoforged.neoforge.model.data.ModelData;
+//?} else {
+/*import net.neoforged.neoforge.client.model.data.ModelData;
+*///?}
 
 import java.util.UUID;
 
@@ -54,12 +60,13 @@ public final class MusavaccaPortalDoorBlockEntity extends BlockEntity implements
     }
 
     @Override
-    public int getHexColor() {
-        return this.hexColor;
+    public ModelData getModelData() {
+        return new BlockTintData(null, this.getHexColor()).modelData();
     }
 
-    public boolean hasHexColor() {
-        return this.hexColor != MusavaccaTints.NO_TINT;
+    @Override
+    public int getHexColor() {
+        return this.hexColor;
     }
 
     public void setHexColor(int hexColor) {
@@ -115,6 +122,7 @@ public final class MusavaccaPortalDoorBlockEntity extends BlockEntity implements
         if (level == null || !level.isClientSide()) {
             return;
         }
+        this.requestModelDataUpdate();
         rerenderPosition(level, this.getBlockPos());
         rerenderPosition(level, this.getBlockPos().above());
     }
@@ -182,6 +190,7 @@ public final class MusavaccaPortalDoorBlockEntity extends BlockEntity implements
         super.applyImplicitComponents(input);
         Integer savedHex = input.get(ModDataComponents.HEX_COLOR.get());
         this.hexColor = savedHex == null ? MusavaccaTints.NO_TINT : MusavaccaTints.stored(savedHex);
+        this.requestModelDataUpdate();
     }
 
     @Override

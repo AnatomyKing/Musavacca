@@ -67,11 +67,11 @@ public final class Newgen {
     /*public static Map<ResourceLocation, JsonObject> generate(BlockStateProvider blocks, ItemModelProvider items) {
     *///?}
         Newgen gen = new Newgen(new NewgenOutput(blocks, items));
-        NewModelSets.simpleBlocks().forEach(gen::simple);
-        NewModelSets.crossBlocks().forEach(gen::cross);
-        NewModelSets.tallCrossBlocks().forEach(gen::tallCross);
+        NewModelSets.simpleBlocks().forEach(gen::modelFamily);
+        NewModelSets.crossBlocks().forEach(gen::modelFamily);
+        NewModelSets.tallCrossBlocks().forEach(gen::modelFamily);
         NewModelSets.fireBlocks().forEach(gen::fire);
-        NewModelSets.portalBlocks().forEach(gen::portal);
+        NewModelSets.portalBlocks().forEach(gen::modelFamily);
         NewModelSets.decorationBlocks().forEach(gen::decoration);
         NewModelSets.doorBlocks().forEach(gen::door);
         NewModelSets.trapdoorBlocks().forEach(gen::trapdoor);
@@ -87,22 +87,6 @@ public final class Newgen {
         NewModelSets.spawnEggItems().forEach(gen::spawnEgg);
         NewModelSets.armorItems().forEach(gen::armor);
         return gen.output.namedDefinitions();
-    }
-
-    void simple(SimpleBlocks.Entry entry) {
-        modelFamily(entry);
-    }
-
-    void cross(CrossBlocks.Entry entry) {
-        modelFamily(entry);
-    }
-
-    void tallCross(TallCrossBlocks.Entry entry) {
-        modelFamily(entry);
-    }
-
-    void portal(PortalBlocks.Entry entry) {
-        modelFamily(entry);
     }
 
     void decoration(DecorationBlocks.Entry entry) {
@@ -166,7 +150,7 @@ public final class Newgen {
     private void modelFamily(BlockFamily.ModelFamilyEntry<?, ?> entry) {
         blockDefinitions.put(entry.block(), entry);
         NewgenOutput.State state = output.state(entry.block());
-        List<? extends BlockFamily.ModelRule<?, ?>> rules = entry.mode() == ModelMode.MODELS ? entry.models() : entry.parts();
+        var rules = entry.rules();
         for (var rule : rules) {
             if (rule.source() instanceof TallCrossModels.Source tall) {
                 modelRule(state, entry, rule, tall.lower(), rule.conditions().and(DoublePlantBlock.HALF, DoubleBlockHalf.LOWER));

@@ -8,7 +8,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.renderer.texture.SpriteContents;
 //? if >=1.21.9 {
 /*import net.minecraft.data.AtlasIds;
 *///?}
@@ -21,7 +21,7 @@ import space.anatomyuniverse.musavacca.gui.menu.FlintAndPearlMenu;
 import space.anatomyuniverse.musavacca.gui.menu.payloads.FlintAndPearlColorPayload;
 import space.anatomyuniverse.musavacca.item.PearlIgniter;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints;
-import space.anatomyuniverse.musavacca.tint.PearlFireTintProfiles;
+import space.anatomyuniverse.musavacca.tint.PearlTintProfiles;
 import space.anatomyuniverse.musavacca.tint.SpriteTintLayers;
 
 import java.util.Objects;
@@ -93,6 +93,7 @@ public class FlintAndPearlScreen extends AbstractContainerScreen<FlintAndPearlMe
     private static final ResourceLocation PEARL_PRESSED = ResourceLocation.fromNamespaceAndPath(MusaCore.MOD_ID, "flint_and_pearl_pressed");
     private static final ResourceLocation[] SYMBOLS = symbolArray();
     //?}
+    private static final SliderId[] SLIDERS = SliderId.values();
     private static final ArrowButton[] ARROWS = arrows();
     private float hue;
     private float saturation;
@@ -167,9 +168,9 @@ public class FlintAndPearlScreen extends AbstractContainerScreen<FlintAndPearlMe
     }
 
     private static ArrowButton[] arrows() {
-        ArrowButton[] buttons = new ArrowButton[SliderId.values().length * 2];
+        ArrowButton[] buttons = new ArrowButton[SLIDERS.length * 2];
         int index = 0;
-        for (SliderId slider : SliderId.values()) {
+        for (SliderId slider : SLIDERS) {
             buttons[index++] = new ArrowButton(slider, true);
             buttons[index++] = new ArrowButton(slider, false);
         }
@@ -190,9 +191,9 @@ public class FlintAndPearlScreen extends AbstractContainerScreen<FlintAndPearlMe
         int guiX = this.leftPos;
         int guiY = this.topPos;
         int rgb = this.getPreviewRgb();
-        this.blitPearl(graphics, guiX, guiY, rgb);
+        this.blitPearl(graphics, guiX + 5, guiY + 10, rgb);
         this.blitHex(graphics, guiX, guiY, rgb);
-        for (SliderId slider : SliderId.values()) {
+        for (SliderId slider : SLIDERS) {
             this.blitSliderGroup(graphics, guiX, guiY, slider, rgb);
         }
         for (ArrowButton arrow : ARROWS) {
@@ -200,10 +201,14 @@ public class FlintAndPearlScreen extends AbstractContainerScreen<FlintAndPearlMe
         }
     }
 
+    public static boolean isPearlIcon(SpriteContents sprite) {
+        return PEARL.equals(sprite.name()) || PEARL_PRESSED.equals(sprite.name());
+    }
+
     //? if >=26.1 {
-    /*private void blitPearl(GuiGraphicsExtractor graphics, int guiX, int guiY, int rgb) {
+    /*private void blitPearl(GuiGraphicsExtractor graphics, int x, int y, int rgb) {
     *///?} else {
-    private void blitPearl(GuiGraphics graphics, int guiX, int guiY, int rgb) {
+    private void blitPearl(GuiGraphics graphics, int x, int y, int rgb) {
     //?}
         var sprite = this.isPressed(PEARL_TARGET) ? PEARL_PRESSED : PEARL;
         var minecraft = Minecraft.getInstance();
@@ -212,20 +217,21 @@ public class FlintAndPearlScreen extends AbstractContainerScreen<FlintAndPearlMe
         *///?} else {
         var source = minecraft.getGuiSprites().getSprite(sprite);
         //?}
-        var layers = SpriteTintLayers.layers(source);
+        var layers = MusavaccaTints.hasTint(rgb) && isPearlIcon(source.contents())
+                ? SpriteTintLayers.layers(source, PearlTintProfiles.FIRE_BLOCK.dynamic()) : null;
         if (layers != null && layers.sprites() != null) {
-            int[] colors = SpriteTintLayers.palette(rgb, PearlFireTintProfiles.FIRE_BLOCK, layers.tones());
+            int[] colors = SpriteTintLayers.palette(rgb, PearlTintProfiles.FIRE_BLOCK, layers.tones());
             boolean rendered = false;
             for (int i = 0; i < layers.sprites().length; i++) {
-                TextureAtlasSprite layer = layers.sprites()[i];
+                var layer = layers.sprites()[i];
                 if (layer == null) continue;
                 int color = colors[i];
                 //? if >=1.21.6 {
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, layer, guiX + 5, guiY + 10, 124, 156, 0xFF000000 | color);
-                //?} else if >=1.21.2 <1.21.6 {
-                /*graphics.blitSprite(RenderType::guiTextured, layer, guiX + 5, guiY + 10, 124, 156, 0xFF000000 | color);
+                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, layer, x, y, 124, 156, 0xFF000000 | color);
+                //?} else if >=1.21.2 {
+                /*graphics.blitSprite(RenderType::guiTextured, layer, x, y, 124, 156, 0xFF000000 | color);
                 *///?} else {
-                /*graphics.blit(guiX + 5, guiY + 10, 0, 124, 156, layer,
+                /*graphics.blit(x, y, 0, 124, 156, layer,
                         ((color >> 16) & 255) / 255.0F, ((color >> 8) & 255) / 255.0F, (color & 255) / 255.0F, 1.0F);
                 *///?}
                 rendered = true;
@@ -233,11 +239,11 @@ public class FlintAndPearlScreen extends AbstractContainerScreen<FlintAndPearlMe
             if (rendered) return;
         }
         //? if >=1.21.6 {
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, guiX + 5, guiY + 10, 124, 156);
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, 124, 156);
         //?} else if >=1.21.2 {
-        /*graphics.blitSprite(RenderType::guiTextured, sprite, guiX + 5, guiY + 10, 124, 156);
+        /*graphics.blitSprite(RenderType::guiTextured, sprite, x, y, 124, 156);
         *///?} else {
-        /*graphics.blitSprite(sprite, guiX + 5, guiY + 10, 124, 156);
+        /*graphics.blitSprite(sprite, x, y, 124, 156);
         *///?}
     }
 
@@ -429,10 +435,10 @@ public class FlintAndPearlScreen extends AbstractContainerScreen<FlintAndPearlMe
                 return true;
             }
         }
-        for (SliderId slider : SliderId.values()) {
+        for (SliderId slider : SLIDERS) {
             if (this.tryStartSliderDrag(mouseX, mouseY, slider)) return true;
         }
-        for (SliderId slider : SliderId.values()) {
+        for (SliderId slider : SLIDERS) {
             if (this.press(mouseX, mouseY, slider, slider.x, slider.y, 115, 38)) return true;
         }
         //? if >=1.21.9 {
@@ -510,7 +516,7 @@ public class FlintAndPearlScreen extends AbstractContainerScreen<FlintAndPearlMe
 
     private Object textTargetAt(double mouseX, double mouseY) {
         if (this.contains(mouseX, mouseY, 139 + 25, 22 + 11, HEX_TEXT_WIDTH, HEX_TEXT_HEIGHT)) return HEX_TARGET;
-        for (SliderId slider : SliderId.values()) {
+        for (SliderId slider : SLIDERS) {
             if (this.contains(mouseX, mouseY, slider.x + 88, slider.y + 12, VALUE_TEXT_WIDTH, VALUE_TEXT_HEIGHT)) return slider;
         }
         return null;
@@ -732,12 +738,7 @@ public class FlintAndPearlScreen extends AbstractContainerScreen<FlintAndPearlMe
     }
 
     private void stepArrow(ArrowButton arrow) {
-        float step =
-                switch (arrow.slider()) {
-                    case HUE -> 1.0F / 360.0F;
-                    case SATURATION, VALUE -> 1.0F / 100.0F;
-                    case RED, GREEN, BLUE -> 1.0F / 255.0F;
-                };
+        float step = 1.0F / arrow.slider().max;
         this.setSliderProgress(arrow.slider(), this.sliderProgress(arrow.slider()) + (arrow.up() ? step : -step));
     }
 

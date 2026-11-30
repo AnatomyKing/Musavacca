@@ -25,12 +25,6 @@ public final class Stonecutting {
         return this;
     }
 
-    public Stonecutting group(String group) {
-        requireBuilder();
-        this.builder.group(group);
-        return this;
-    }
-
     public Stonecutting unlockedByHas(ItemLike... items) {
         requireBuilder();
         for (ItemLike item : items) {

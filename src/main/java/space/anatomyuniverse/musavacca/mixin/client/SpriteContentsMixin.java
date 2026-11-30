@@ -3,6 +3,7 @@ package space.anatomyuniverse.musavacca.mixin.client;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.resources.metadata.animation.FrameSize;
+import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import space.anatomyuniverse.musavacca.tint.SpriteTintLayers;
@@ -28,7 +29,7 @@ import java.util.Optional;
 
 @Mixin(SpriteContents.class)
 public abstract class SpriteContentsMixin implements SpriteTintLayers.Source {
-    @Unique private SpriteTintLayers.Layers musavacca$layers;
+    @Unique @Nullable private SpriteTintLayers.Variants musavacca$layers;
     //? if >=1.21.9 {
     /*@Unique private Optional<AnimationMetadataSection> musavacca$animation = Optional.empty();
     @Shadow @Final private List<MetadataSectionType.WithValue<?>> additionalMetadata;
@@ -92,12 +93,13 @@ public abstract class SpriteContentsMixin implements SpriteTintLayers.Source {
     }
 
     @Override
-    public SpriteTintLayers.Layers musavacca$layers() {
+    @Nullable
+    public SpriteTintLayers.Variants musavacca$layers() {
         return this.musavacca$layers;
     }
 
     @Override
-    public void musavacca$layers(SpriteTintLayers.Layers layers) {
-        this.musavacca$layers = layers;
+    public void musavacca$layers(@Nullable SpriteTintLayers.Variants variants) {
+        this.musavacca$layers = variants;
     }
 }

@@ -103,6 +103,8 @@ public final class ModBlockTagsProvider extends BlockTagsProvider {
         addBlocks(BlockTags.OVERWORLD_NATURAL_LOGS, ModBlocks.MUSAVACCA_STEM.get());
         addBlocks(BlockTags.LEAVES, ModBlocks.MUSAVACCA_LEAVES.get());
         addBlocks(BlockTags.PLANKS, ModBlocks.MUSAVACCA_PLANKS.get());
+        addBlocks(BlockTags.STAIRS, ModBlocks.IMBUED_STAIRS.get());
+        addBlocks(BlockTags.SLABS, ModBlocks.IMBUED_SLAB.get());
         addBlocks(BlockTags.WOODEN_STAIRS, ModBlocks.MUSAVACCA_STAIRS.get());
         addBlocks(BlockTags.WOODEN_SLABS, ModBlocks.MUSAVACCA_SLAB.get());
         addBlocks(BlockTags.WOODEN_FENCES, ModBlocks.MUSAVACCA_FENCE.get());

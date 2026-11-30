@@ -1,6 +1,9 @@
 package space.anatomyuniverse.musavacca.block.entity.custom;
 
 import net.minecraft.core.BlockPos;
+import space.anatomyuniverse.musavacca.block.entity.ModBlockEntities;
+import space.anatomyuniverse.musavacca.block.custom.ImbuedBlock;
+import space.anatomyuniverse.musavacca.block.custom.ImbuedShape;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentMap;
 import net.minecraft.nbt.CompoundTag;
@@ -21,6 +24,12 @@ import space.anatomyuniverse.musavacca.block.custom.logic.VocoPostCandleLogic;
 import space.anatomyuniverse.musavacca.component.ModDataComponents;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints.HexSource;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints;
+import space.anatomyuniverse.musavacca.tint.BlockTintData;
+//? if >=1.21.5 {
+import net.neoforged.neoforge.model.data.ModelData;
+//?} else {
+/*import net.neoforged.neoforge.client.model.data.ModelData;
+*///?}
 
 //? if <1.21.5 {
 /*import net.minecraft.nbt.Tag;
@@ -51,10 +60,29 @@ public class PearlCopycatBlockEntity extends BlockEntity implements HexSource {
         return level.setBlock(getBlockPos(), original, Block.UPDATE_ALL);
     }
 
+    @Nullable
+    public BlockState storedMaterial() {
+        return originalState;
+    }
+
+    public boolean hasOriginalMaterial() {
+        return originalState != null;
+    }
+
+    private boolean isImbued() {
+        return getType() == ModBlockEntities.IMBUED_BLOCK_ENTITY.get();
+    }
+
     public BlockState originalState() {
         BlockState carrier = getBlockState();
         PearlCopycatBlock block = (PearlCopycatBlock) carrier.getBlock();
         return block.resolveOriginalState(originalState != null ? originalState : block.fallbackState(carrier), carrier);
+    }
+
+    @Override
+    public void setBlockState(BlockState state) {
+        super.setBlockState(state);
+        this.requestModelDataUpdate();
     }
 
     public void setOriginalState(BlockState state) {
@@ -62,15 +90,23 @@ public class PearlCopycatBlockEntity extends BlockEntity implements HexSource {
     }
 
     public void setCopycat(BlockState state, int hexColor) {
-        if (state.getBlock() instanceof PearlCopycatBlock) return;
+        if (state.getBlock() instanceof PearlCopycatBlock || isImbued() && !ImbuedBlock.supportedMaterial(state)) return;
+        int color = MusavaccaTints.resolve(hexColor);
+        if (originalState == state && this.hexColor == color) return;
         this.originalState = state;
-        this.hexColor = MusavaccaTints.resolve(hexColor);
+        this.hexColor = color;
         if (getLevel() != null) getLevel().getChunkSource().getLightEngine().checkBlock(getBlockPos());
         this.markChangedAndSync();
     }
 
     private void loadOriginal(BlockState state) {
-        this.originalState = state != null && !(state.getBlock() instanceof PearlCopycatBlock) ? state : null;
+        this.originalState = state != null && !(state.getBlock() instanceof PearlCopycatBlock)
+                && (!isImbued() || ImbuedBlock.supportedMaterial(state)) ? state : null;
+    }
+
+    @Override
+    public ModelData getModelData() {
+        return new BlockTintData(this.originalState(), this.getHexColor()).modelData();
     }
 
     @Override
@@ -89,20 +125,23 @@ public class PearlCopycatBlockEntity extends BlockEntity implements HexSource {
 
     protected void markChangedAndSync() {
         this.setChanged();
+        this.syncBlock();
+    }
+
+    private void syncBlock() {
         Level level = this.getLevel();
         if (level == null) return;
+        this.requestModelDataUpdate();
         BlockPos pos = this.getBlockPos();
         BlockState state = this.getBlockState();
-        level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS | Block.UPDATE_IMMEDIATE);
+        level.sendBlockUpdated(pos, state, state, isImbued() ? Block.UPDATE_CLIENTS : Block.UPDATE_CLIENTS | Block.UPDATE_IMMEDIATE);
     }
 
     private void rerenderClientNow() {
         Level level = this.getLevel();
         if (level == null || !level.isClientSide()) return;
-        BlockPos pos = this.getBlockPos();
-        BlockState state = this.getBlockState();
-        level.getChunkSource().getLightEngine().checkBlock(pos);
-        level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS | Block.UPDATE_IMMEDIATE);
+        level.getChunkSource().getLightEngine().checkBlock(this.getBlockPos());
+        this.syncBlock();
     }
 
     @Override
@@ -148,12 +187,22 @@ public class PearlCopycatBlockEntity extends BlockEntity implements HexSource {
     *///?}
         super.applyImplicitComponents(input);
         Integer savedHex = input.get(ModDataComponents.HEX_COLOR.get());
-        this.hexColor = savedHex == null ? MusavaccaTints.NO_TINT : MusavaccaTints.stored(savedHex);
+        int color = savedHex == null ? MusavaccaTints.NO_TINT : MusavaccaTints.stored(savedHex);
+        BlockState material = input.get(ModDataComponents.ORIGINAL_STATE.get());
+        if (material != null && isImbued()) {
+            if (getBlockState().getBlock() instanceof ImbuedShape && getLevel() != null && !getLevel().isClientSide()) {
+                setCopycat(material, color);
+            } else loadOriginal(material);
+        }
+        this.hexColor = color;
+        this.requestModelDataUpdate();
     }
 
     @Override
     protected void collectImplicitComponents(DataComponentMap.Builder components) {
         super.collectImplicitComponents(components);
+        if (isImbued() && originalState != null)
+            components.set(ModDataComponents.ORIGINAL_STATE.get(), originalState);
         if (this.hasHexColor()) {
             components.set(ModDataComponents.HEX_COLOR.get(), this.hexColor);
         }

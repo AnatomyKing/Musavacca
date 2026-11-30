@@ -21,6 +21,9 @@ public final class ModDataComponents {
     public static final Supplier<DataComponentType<Boolean>> PEARL_IGNITER =
             DATA_COMPONENT_TYPES.registerComponentType(
                     "pearl_igniter", builder -> builder.persistent(Codec.BOOL).networkSynchronized(ByteBufCodecs.BOOL));
+    public static final Supplier<DataComponentType<net.minecraft.world.level.block.state.BlockState>> ORIGINAL_STATE =
+            DATA_COMPONENT_TYPES.registerComponentType("original_state", builder ->
+                    builder.persistent(net.minecraft.world.level.block.state.BlockState.CODEC));
     public static final Supplier<DataComponentType<Integer>> HEX_COLOR =
             DATA_COMPONENT_TYPES.registerComponentType(
                     MusavaccaTints.HEX_COLOR_KEY, builder -> builder.persistent(Codec.INT).networkSynchronized(ByteBufCodecs.INT));

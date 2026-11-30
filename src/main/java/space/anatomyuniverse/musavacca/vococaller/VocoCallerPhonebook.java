@@ -52,6 +52,16 @@ public record VocoCallerPhonebook(List<Integer> recent, List<Integer> saved) {
         return toArray(this.saved);
     }
 
+    public static int[] readFixedAddresses(ByteBuf buffer) {
+        int[] result = new int[ROW_COUNT];
+        for (int row = 0; row < ROW_COUNT; row++) result[row] = buffer.readInt();
+        return result;
+    }
+
+    public static void writeFixedAddresses(ByteBuf buffer, int[] values) {
+        for (int row = 0; row < ROW_COUNT; row++) buffer.writeInt(valueAt(values, row));
+    }
+
     private static int[] readAddresses(ByteBuf buffer) {
         int[] result = new int[ROW_COUNT];
         for (int row = 0; row < ROW_COUNT; row++) {

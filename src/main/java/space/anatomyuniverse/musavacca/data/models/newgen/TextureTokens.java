@@ -65,19 +65,6 @@ public final class TextureTokens {
     }
 
     //? if >=1.21.11 {
-    /*public static Identifier itemFolder(ItemLike item) {
-    *///?} else {
-    public static ResourceLocation itemFolder(ItemLike item) {
-    //?}
-        var id = ModelLocations.itemId(item);
-        //? if >=1.21.11 {
-        /*return Identifier.fromNamespaceAndPath(id.getNamespace(), "item/" + id.getPath() + "/" + id.getPath());
-        *///?} else {
-        return ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "item/" + id.getPath() + "/" + id.getPath());
-        //?}
-    }
-
-    //? if >=1.21.11 {
     /*public static Identifier resolveItem(ItemLike item, String token) {
     *///?} else {
     public static ResourceLocation resolveItem(ItemLike item, String token) {

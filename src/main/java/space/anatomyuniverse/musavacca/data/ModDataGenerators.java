@@ -3,7 +3,6 @@ package space.anatomyuniverse.musavacca.data;
 import net.minecraft.data.loot.LootTableProvider;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
-import space.anatomyuniverse.musavacca.MusaCore;
 import space.anatomyuniverse.musavacca.data.language.ModLanguageProvider;
 import space.anatomyuniverse.musavacca.data.loot.ModBlockLootProvider;
 import space.anatomyuniverse.musavacca.data.loot.ModGlobalLootModifierProvider;
@@ -40,7 +39,6 @@ public final class ModDataGenerators {
                         new LootTableProvider.SubProviderEntry(ModSnifferDiggingLootProvider::new, LootContextParamSets.GIFT),
                         new LootTableProvider.SubProviderEntry(ModJungleTempleLootProvider::new, LootContextParamSets.CHEST));
         //? if >=1.21.4 {
-        verifyClientMixins();
         event.createProvider(output -> new ModLanguageProvider(output, "en_us"));
         event.createProvider(Newgen.Provider::new);
         //? if <26.3 {
@@ -72,7 +70,6 @@ public final class ModDataGenerators {
         /*PackOutput output = event.getGenerator().getPackOutput();
         ExistingFileHelper efh = event.getExistingFileHelper();
         if (event.includeClient()) {
-            verifyClientMixins();
             event.getGenerator().addProvider(true, new ModLanguageProvider(output, "en_us"));
             event.getGenerator().addProvider(true, new Newgen.Provider(output, efh));
         }
@@ -98,20 +95,4 @@ public final class ModDataGenerators {
     }
 
     private ModDataGenerators() {}
-
-    private static void verifyClientMixins() {
-        var loader = ModDataGenerators.class.getClassLoader();
-        for (String target :
-                new String[] {
-                    "net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer",
-                    "net.minecraft.client.gui.screens.inventory.tooltip.ClientBundleTooltip"
-                }) {
-            try {
-                Class.forName(target, false, loader);
-            } catch (ClassNotFoundException error) {
-                throw new IllegalStateException("Missing Musavacca mixin target " + target, error);
-            }
-        }
-        MusaCore.LOGGER.info("Musavacca client mixin targets loaded successfully");
-    }
 }

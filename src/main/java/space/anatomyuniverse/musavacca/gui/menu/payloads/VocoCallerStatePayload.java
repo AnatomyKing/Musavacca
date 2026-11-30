@@ -26,15 +26,16 @@ public record VocoCallerStatePayload(int containerId, int phoneHex, int[] recent
             new StreamCodec<>() {
                 @Override
                 public VocoCallerStatePayload decode(ByteBuf buffer) {
-                    return new VocoCallerStatePayload(buffer.readInt(), buffer.readInt(), readAddresses(buffer), readAddresses(buffer));
+                    return new VocoCallerStatePayload(buffer.readInt(), buffer.readInt(),
+                            VocoCallerPhonebook.readFixedAddresses(buffer), VocoCallerPhonebook.readFixedAddresses(buffer));
                 }
 
                 @Override
                 public void encode(ByteBuf buffer, VocoCallerStatePayload payload) {
                     buffer.writeInt(payload.containerId());
                     buffer.writeInt(payload.phoneHex());
-                    writeAddresses(buffer, payload.recent());
-                    writeAddresses(buffer, payload.saved());
+                    VocoCallerPhonebook.writeFixedAddresses(buffer, payload.recent());
+                    VocoCallerPhonebook.writeFixedAddresses(buffer, payload.saved());
                 }
             };
 
@@ -53,18 +54,4 @@ public record VocoCallerStatePayload(int containerId, int phoneHex, int[] recent
         menu.applyClientState(player, payload.recent(), payload.saved());
     }
 
-    private static int[] readAddresses(ByteBuf buffer) {
-        int[] result = new int[VocoCallerPhonebook.ROW_COUNT];
-        for (int row = 0; row < result.length; row++) {
-            result[row] = buffer.readInt();
-        }
-        return result;
-    }
-
-    private static void writeAddresses(ByteBuf buffer, int[] values) {
-        for (int row = 0; row < VocoCallerPhonebook.ROW_COUNT; row++) {
-            int value = values != null && row < values.length ? values[row] : VocoCallerPhonebook.EMPTY;
-            buffer.writeInt(value < 0 ? VocoCallerPhonebook.EMPTY : value & 0xFFFFFF);
-        }
-    }
 }

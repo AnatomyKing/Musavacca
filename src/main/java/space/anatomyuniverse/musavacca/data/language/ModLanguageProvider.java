@@ -21,6 +21,9 @@ public final class ModLanguageProvider extends LanguageProvider {
     static {
         OVERRIDES.put("itemGroup." + MusaCore.MOD_ID + ".musavacca_tab", "Musavacca");
         OVERRIDES.put("block.musavacca.hex_block", "Lopha Flower");
+        OVERRIDES.put("block.musavacca.imbued_block", "Imbued Block Replica");
+        OVERRIDES.put("block.musavacca.imbued_stairs", "Imbued Stair Replica");
+        OVERRIDES.put("block.musavacca.imbued_slab", "Imbued Slab Replica");
         OVERRIDES.put("item.musavacca.musavacca_pup", "Musavacca Pup");
         OVERRIDES.put("item.musavacca.flint_and_pearl", "Flint and Pearl");
         OVERRIDES.put("item.musavacca.banana_phone.empty.description", "Can hold one valid SIM card");

@@ -1,7 +1,6 @@
 package space.anatomyuniverse.musavacca.data.models.newgen;
 
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.level.ItemLike;
 import net.minecraft.world.level.block.Block;
 
@@ -32,16 +31,7 @@ public final class ModelLocations {
     public static ResourceLocation itemId(ItemLike item) {
     //?}
         Objects.requireNonNull(item, "item");
-        return itemId(item.asItem());
-    }
-
-    //? if >=1.21.11 {
-    /*public static Identifier itemId(Item item) {
-    *///?} else {
-    public static ResourceLocation itemId(Item item) {
-    //?}
-        Objects.requireNonNull(item, "item");
-        var id = BuiltInRegistries.ITEM.getKey(item);
+        var id = BuiltInRegistries.ITEM.getKey(item.asItem());
         if (id == null) throw new IllegalStateException("Cannot use an unregistered item");
         return id;
     }
@@ -87,14 +77,6 @@ public final class ModelLocations {
     public static ResourceLocation itemModel(ItemLike item) {
     //?}
         return itemModel(itemId(item));
-    }
-
-    //? if >=1.21.11 {
-    /*public static Identifier itemModel(Item item) {
-    *///?} else {
-    public static ResourceLocation itemModel(Item item) {
-    //?}
-        return itemModel((ItemLike) item);
     }
 
     //? if >=1.21.11 {

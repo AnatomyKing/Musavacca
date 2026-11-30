@@ -5,7 +5,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
 import space.anatomyuniverse.musavacca.block.custom.DecorationBlock;
 import space.anatomyuniverse.musavacca.data.models.NewModelSets;
-import space.anatomyuniverse.musavacca.data.models.newgen.BlockFamily.ModelMode;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -84,7 +83,7 @@ public final class NewgenBlockTintCatalog {
 
     private static void addModelFamilies(Map<Block, List<Rule>> result, List<? extends BlockFamily.ModelFamilyEntry<?, ?>> entries) {
         for (BlockFamily.ModelFamilyEntry<?, ?> entry : entries) {
-            List<? extends BlockFamily.ModelRule<?, ?>> rules = entry.mode() == ModelMode.MODELS ? entry.models() : entry.parts();
+            var rules = entry.rules();
             for (BlockFamily.ModelRule<?, ?> rule : rules) {
                 addRule(result, entry.block(), rule.conditions(), Tints.effective(entry.tint(), rule.tint()));
             }

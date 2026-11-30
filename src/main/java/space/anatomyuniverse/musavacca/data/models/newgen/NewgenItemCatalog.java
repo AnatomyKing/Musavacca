@@ -12,6 +12,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class NewgenItemCatalog {
+    private final List<List<? extends BlockFamily.ModelFamilyEntry<?, ?>>> modelFamilies = List.of(
+            NewModelSets.simpleBlocks(), NewModelSets.crossBlocks(), NewModelSets.tallCrossBlocks(), NewModelSets.portalBlocks());
+
     private NewgenItemCatalog() {}
 
     public record Binding(ItemLike item, List<Tints.Tint> tints) {
@@ -21,6 +24,10 @@ public final class NewgenItemCatalog {
     }
 
     public static List<Binding> tintBindings() {
+        return new NewgenItemCatalog().collectBindings();
+    }
+
+    private List<Binding> collectBindings() {
         List<Binding> result = new ArrayList<>();
         for (SimpleItems.Entry entry : NewModelSets.simpleItems()) {
             addIfTinted(result, entry.item(), entry.model());
@@ -30,10 +37,7 @@ public final class NewgenItemCatalog {
                 addIfTinted(result, entry.item(), entry.model());
             }
         }
-        addModelFamilyItems(result, NewModelSets.simpleBlocks());
-        addModelFamilyItems(result, NewModelSets.crossBlocks());
-        addModelFamilyItems(result, NewModelSets.tallCrossBlocks());
-        addModelFamilyItems(result, NewModelSets.portalBlocks());
+        for (var family : modelFamilies) addModelFamilyItems(result, family);
         addExplicitStateFamilyItems(result, NewModelSets.trapdoorBlocks());
         addExplicitStateFamilyItems(result, NewModelSets.stairBlocks());
         addExplicitStateFamilyItems(result, NewModelSets.slabBlocks());
@@ -63,14 +67,14 @@ public final class NewgenItemCatalog {
         return List.copyOf(result);
     }
 
-    private static void addModelFamilyItems(List<Binding> result, List<? extends BlockFamily.ModelFamilyEntry<?, ?>> entries) {
+    private void addModelFamilyItems(List<Binding> result, List<? extends BlockFamily.ModelFamilyEntry<?, ?>> entries) {
         for (BlockFamily.ModelFamilyEntry<?, ?> entry : entries) {
             if (entry.familyItemMode() == FamilyItemMode.NONE) continue;
             if (entry.familyItemMode() == FamilyItemMode.CUSTOM) {
                 addIfTinted(result, entry.block().asItem(), entry.item());
                 continue;
             }
-            List<? extends BlockFamily.ModelRule<?, ?>> rules = entry.mode() == ModelMode.MODELS ? entry.models() : entry.parts();
+            var rules = entry.rules();
             BlockFamily.ModelRule<?, ?> first =
                     entry.mode() == ModelMode.MODELS
                             ? rules.get(0)
@@ -83,14 +87,14 @@ public final class NewgenItemCatalog {
         }
     }
 
-    private static void addExplicitStateFamilyItems(List<Binding> result, List<? extends BlockFamily.StateFamilyEntry<?>> entries) {
+    private void addExplicitStateFamilyItems(List<Binding> result, List<? extends BlockFamily.StateFamilyEntry<?>> entries) {
         for (BlockFamily.StateFamilyEntry<?> entry : entries) {
             if (entry.familyItemMode() != FamilyItemMode.CUSTOM) continue;
             addIfTinted(result, entry.block().asItem(), entry.item());
         }
     }
 
-    private static List<Tints.Tint> itemTints(ItemLike item, SimpleItems.Model model) {
+    private List<Tints.Tint> itemTints(ItemLike item, SimpleItems.Model model) {
         if (model.isExisting()) return List.of(model.tint());
         if (model.isGenerated()) return model.textureTints(model.textures(ModelLocations.itemId(item)).size());
         List<Tints.Tint> tints = new ArrayList<>();
@@ -102,7 +106,7 @@ public final class NewgenItemCatalog {
             BlockState state = SimpleItems.blockState(item);
             var entry = blockDefinition(blockItem);
             if (entry != null) {
-                List<? extends BlockFamily.ModelRule<?, ?>> rules = entry.mode() == ModelMode.MODELS ? entry.models() : entry.parts();
+                var rules = entry.rules();
                 for (var part : rules) {
                     if (part.conditions().matches(state)) tints.add(Tints.effective(entry.tint(), part.tint()));
                 }
@@ -113,15 +117,14 @@ public final class NewgenItemCatalog {
         return tinted;
     }
 
-    private static BlockFamily.ModelFamilyEntry<?, ?> blockDefinition(BlockItem item) {
-        for (List<? extends BlockFamily.ModelFamilyEntry<?, ?>> entries : List.<List<? extends BlockFamily.ModelFamilyEntry<?, ?>>>of(
-                NewModelSets.simpleBlocks(), NewModelSets.crossBlocks(), NewModelSets.tallCrossBlocks(), NewModelSets.portalBlocks())) {
+    private BlockFamily.ModelFamilyEntry<?, ?> blockDefinition(BlockItem item) {
+        for (var entries : modelFamilies) {
             for (var entry : entries) if (entry.block() == item.getBlock()) return entry;
         }
         return null;
     }
 
-    private static void addIfTinted(List<Binding> result, ItemLike item, SimpleItems.Model model) {
+    private void addIfTinted(List<Binding> result, ItemLike item, SimpleItems.Model model) {
         if (item == null || model == null) return;
         var tints = itemTints(item, model);
         if (tints.stream().noneMatch(Tints.Tint::tinted)) return;

@@ -1,7 +1,6 @@
 package space.anatomyuniverse.musavacca.block.custom.logic;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -119,24 +118,12 @@ public final class VocoReceptorLogic {
         stack.hurtAndBreak(1, player, hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
     }
 
-    public static void showNeedsPortalMessage(Player player) {
-        //? if >=26.1 {
-        /*player.sendSystemMessage(Component.literal("This receptor needs a lit Pearl Candle."));
-        *///?} else {
-        player.displayClientMessage(Component.literal("This receptor needs a lit Pearl Candle."), false);
-        //?}
-    }
-
     public static int clampYaw(int yawDegrees) {
         return clamp(yawDegrees, MIN_YAW_DEGREES, MAX_YAW_DEGREES);
     }
 
     public static int clampPitch(int pitchDegrees) {
         return clamp(pitchDegrees, MIN_PITCH_DEGREES, MAX_PITCH_DEGREES);
-    }
-
-    public static int clampReceptorId(int id) {
-        return clamp(id, 0, ReceptorPosition.COUNT - 1);
     }
 
     private static int clamp(int value, int min, int max) {
