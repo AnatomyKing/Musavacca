@@ -31,11 +31,10 @@ public final class TeleportEconomy {
         }
     }
 
-    public static boolean canAfford(ServerPlayer player, int cost) {
-        if (player == null) return false;
-        int safeCost = Math.max(0, cost);
-        if (safeCost == 0 || BalanceApi.hasBalance(player, safeCost)) return true;
-        BalanceApi.warnInsufficient(player, safeCost);
+    public static boolean canAfford(Entity entity, int cost) {
+        if (entity == null) return false;
+        if (!(entity instanceof ServerPlayer player) || cost <= 0 || BalanceApi.hasBalance(player, cost)) return true;
+        BalanceApi.warnInsufficient(player, cost);
         return false;
     }
 

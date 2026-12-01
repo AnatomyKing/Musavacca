@@ -64,36 +64,15 @@ public final class VocoCallerMenu extends VocoDialerMenu {
     }
 
     public void applyClientState(ServerPlayer player, int[] recent, int[] saved) {
-        if (!this.hasOpeningPhone(player)) return;
+        ItemStack phone = this.getOpeningPhone(player);
+        if (phone.isEmpty()) return;
         this.replaceCallState(recent, saved);
-    }
-
-    @Override
-    public boolean clickMenuButton(Player player, int id) {
-        if (!player.level().isClientSide() && !this.hasOpeningPhone(player)) {
-            return false;
-        }
-        return super.clickMenuButton(player, id);
+        VocoCallerNetwork.writePhonebook(player, phone, this.phoneHex, this.toPhonebook());
     }
 
     @Override
     public boolean stillValid(Player player) {
-        return player.level().isClientSide() || this.hasOpeningPhone(player);
-    }
-
-    @Override
-    public void removed(Player player) {
-        if (!player.level().isClientSide() && player instanceof ServerPlayer serverPlayer) {
-            ItemStack openingPhone = this.getOpeningPhone(serverPlayer);
-            if (!openingPhone.isEmpty()) {
-                VocoCallerNetwork.writePhonebook(serverPlayer, openingPhone, this.phoneHex, this.toPhonebook());
-            }
-        }
-        super.removed(player);
-    }
-
-    private boolean hasOpeningPhone(Player player) {
-        return !this.getOpeningPhone(player).isEmpty();
+        return player.level().isClientSide() || !this.getOpeningPhone(player).isEmpty();
     }
 
     private ItemStack getOpeningPhone(Player player) {
@@ -124,6 +103,9 @@ public final class VocoCallerMenu extends VocoDialerMenu {
     @Override
     protected void onAddressDialed(Player player, int address) {
         this.pushRecentCallToTop(address);
+        if (player instanceof ServerPlayer serverPlayer) {
+            VocoCallerNetwork.writePhonebook(serverPlayer, this.getOpeningPhone(player), this.phoneHex, this.toPhonebook());
+        }
         super.onAddressDialed(player, address);
     }
 

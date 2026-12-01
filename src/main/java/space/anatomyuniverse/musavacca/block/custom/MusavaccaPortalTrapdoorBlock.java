@@ -42,6 +42,7 @@ import space.anatomyuniverse.musavacca.block.custom.logic.VocoReceptorLogic.Rece
 import space.anatomyuniverse.musavacca.block.entity.custom.MusavaccaPortalTrapdoorBlockEntity;
 import space.anatomyuniverse.musavacca.item.ModItems;
 import space.anatomyuniverse.musavacca.particle.ModParticleTypes;
+import space.anatomyuniverse.musavacca.particle.tinted.ParticleCapture;
 import space.anatomyuniverse.musavacca.teleport.HexTeleportDirectory;
 import space.anatomyuniverse.musavacca.trapdoor.MusavaccaTrapdoorTeleport;
 import space.anatomyuniverse.musavacca.trapdoor.MusavaccaTrapdoorTeleportNetwork;
@@ -98,7 +99,7 @@ public final class MusavaccaPortalTrapdoorBlock extends TrapDoorBlock implements
         if (!state.getValue(OPEN)) {
             Vec3 center = VocoReceptorLogic.receptorCenter(level, pos, ReceptorPosition.NORTH_EAST);
             int side = random.nextBoolean() ? 1 : -1;
-            level.addParticle(particle, center.x, center.y + 0.125D * side, center.z, 0.0D, 0.04D * side, 0.0D);
+            ParticleCapture.spawnGlyph(level, particle, blockEntity.getHexColor(), center.x, center.y + 0.125D * side, center.z, 0.0D, 0.04D * side, 0.0D);
             return;
         }
         AABB panel = MusavaccaPortalTrapdoorHitboxes.portalPanel(state).bounds();
@@ -109,7 +110,7 @@ public final class MusavaccaPortalTrapdoorBlock extends TrapDoorBlock implements
         int side = random.nextInt(2) * 2 - 1;
         double y = pos.getY() + (panel.minY + panel.maxY) * 0.5D + 0.25D * side;
         double dy = random.nextFloat() * 2.0F * side;
-        level.addParticle(particle, x, y, z, dx, dy, dz);
+        ParticleCapture.spawnGlyph(level, particle, blockEntity.getHexColor(), x, y, z, dx, dy, dz);
     }
 
     //? if >=1.21.2 {
@@ -366,8 +367,12 @@ public final class MusavaccaPortalTrapdoorBlock extends TrapDoorBlock implements
         MusavaccaPortalTrapdoorBlockEntity blockEntity = level.getBlockEntity(pos) instanceof MusavaccaPortalTrapdoorBlockEntity found ? found : null;
         boolean portal = blockEntity != null && MusavaccaTrapdoorTeleportNetwork.refresh(blockEntity);
         boolean litPortal = blockEntity != null && blockEntity.hasHexColor();
-        if (lit && litPortal && !portal && PearlSlotIgnition.unchargeAndRefund(state, level, pos, pearlSlot(state))) {
+        if (lit && litPortal && !portal) {
+            if (!PearlSlotIgnition.unchargeAndRefund(state, level, pos, pearlSlot(state))) return;
+            BlockState current = level.getBlockState(pos);
+            if (level.getBlockEntity(pos) != blockEntity || !current.is(state.getBlock()) || current.getValue(LIT)) return;
             lit = false;
+            litPortal = blockEntity.hasHexColor();
         }
         setVisualState(level, pos, lit, litPortal, portal);
         if (playPortalSound) {

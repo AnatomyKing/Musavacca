@@ -2,6 +2,7 @@ package space.anatomyuniverse.musavacca.item.custom.potassium;
 
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
@@ -10,7 +11,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.HitResult;
 //? if >=1.21.2 {
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.component.Consumable;
 //?} else {
 /*import net.minecraft.world.InteractionResultHolder;
@@ -35,45 +35,60 @@ public class PotassiumItem extends Item {
 
     //? if >=1.21.2 {
     static InteractionResult useTool(Level level, Player player, InteractionHand hand) {
+    //?} else {
+    /*static InteractionResultHolder<ItemStack> useTool(Level level, Player player, InteractionHand hand) {
+    *///?}
         ItemStack stack = player.getItemInHand(hand);
-        if (player.isSpectator()) return InteractionResult.PASS;
-        if (player.getCooldowns().isOnCooldown(stack)) return InteractionResult.FAIL;
-        if (player.isShiftKeyDown()) return startEating(player, hand);
-        return PotassiumThrow.throwTool(player, hand, stack) ? InteractionResult.SUCCESS : InteractionResult.FAIL;
+        InteractionResult result;
+        if (player.isSpectator()) result = InteractionResult.PASS;
+        else if (isOnCooldown(stack, player)) result = InteractionResult.FAIL;
+        else if (player.isShiftKeyDown()) result = startEating(player, hand);
+        else if (!PotassiumThrow.throwTool(player, hand, stack)) result = InteractionResult.FAIL;
+        //? if >=1.21.2 {
+        else result = InteractionResult.SUCCESS;
+        return result;
+        //?} else {
+        /*else result = InteractionResult.sidedSuccess(level.isClientSide());
+        return new InteractionResultHolder<>(result, player.getItemInHand(hand));
+        *///?}
     }
 
     static InteractionResult startEating(Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         if (isLookingAtBlock(player)) return InteractionResult.PASS;
         if (!canStartEating(stack, player)) return InteractionResult.FAIL;
+        //? if >=1.21.2 {
         Consumable consumable = stack.get(DataComponents.CONSUMABLE);
         return consumable == null ? InteractionResult.PASS : consumable.startConsuming(player, stack, hand);
-    }
-    //?} else {
-    /*static InteractionResultHolder<ItemStack> useTool(Level level, Player player, InteractionHand hand) {
-        ItemStack stack = player.getItemInHand(hand);
-        if (player.isSpectator()) return InteractionResultHolder.pass(stack);
-        if (player.getCooldowns().isOnCooldown(stack.getItem())) return InteractionResultHolder.fail(stack);
-        if (player.isShiftKeyDown()) return startEating(player, hand);
-        if (!PotassiumThrow.throwTool(player, hand, stack)) return InteractionResultHolder.fail(stack);
-        return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide());
+        //?} else {
+        /*FoodProperties food = stack.get(DataComponents.FOOD);
+        if (food == null) return InteractionResult.PASS;
+        if (!player.canEat(food.canAlwaysEat())) return InteractionResult.FAIL;
+        player.startUsingItem(hand);
+        return InteractionResult.CONSUME;
+        *///?}
     }
 
-    static InteractionResultHolder<ItemStack> startEating(Player player, InteractionHand hand) {
-        ItemStack stack = player.getItemInHand(hand);
-        if (isLookingAtBlock(player)) return InteractionResultHolder.pass(stack);
-        if (!canStartEating(stack, player)) return InteractionResultHolder.fail(stack);
-        FoodProperties food = stack.get(DataComponents.FOOD);
-        if (food == null) return InteractionResultHolder.pass(stack);
-        if (!player.canEat(food.canAlwaysEat())) return InteractionResultHolder.fail(stack);
-        player.startUsingItem(hand);
-        return InteractionResultHolder.consume(stack);
+    private static boolean isOnCooldown(ItemStack stack, Player player) {
+        //? if >=1.21.2 {
+        return player.getCooldowns().isOnCooldown(stack);
+        //?} else {
+        /*return player.getCooldowns().isOnCooldown(stack.getItem());
+        *///?}
     }
-    *///?}
 
     @Override
     public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
         return finishEating(stack, level, entity);
+    }
+
+    public static boolean allowsBonusEating(ItemStack stack, Player player) {
+        Item item = stack.getItem();
+        if (!(item instanceof PotassiumArmorItem || item instanceof PotassiumSwordItem || item instanceof PotassiumAxeItem
+                || item instanceof PotassiumPickaxeItem || item instanceof PotassiumShovelItem || item instanceof PotassiumHoeItem)) {
+            return true;
+        }
+        return player.isShiftKeyDown() && !isOnCooldown(stack, player) && !isLookingAtBlock(player) && canStartEating(stack, player);
     }
 
     private static boolean isLookingAtBlock(Player player) {

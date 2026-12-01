@@ -14,11 +14,6 @@ import space.anatomyuniverse.musavacca.gui.menu.payloads.VocoDialerActionPayload
 //? if >=1.21.2 {
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 //?}
-//? if >=1.21.6 {
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
-//?} else {
-/*import net.neoforged.neoforge.network.PacketDistributor;
- *///?}
 //? if >=1.21.2 <1.21.6 {
 /*import net.minecraft.client.renderer.RenderType;
  *///?}
@@ -162,7 +157,7 @@ public final class VocoCallerScreen
      *///?} else {
     private void renderCurrentDialed(GuiGraphics graphics) {
         //?}
-        this.drawHexCode(graphics, this.currentHexCode(), 52, 22);
+        drawHexCode(graphics, this.currentHexCode(), 52, 22);
     }
 
     private String currentHexCode() {
@@ -183,15 +178,15 @@ public final class VocoCallerScreen
         //?}
         for (int row = 0; row < VocoCallerMenu.ROW_COUNT; row++) {
             int y = 59 + row * 9;
-            this.drawHexCode(graphics, this.menu.getRecentCall(row), 23, y);
-            this.drawHexCode(graphics, this.menu.getSavedNumber(row), 76, y);
+            drawHexCode(graphics, this.menu.getRecentCall(row), 23, y);
+            drawHexCode(graphics, this.menu.getSavedNumber(row), 76, y);
         }
     }
 
     //? if >=26.1 {
-    /*private void drawHexCode(GuiGraphicsExtractor graphics, String hexCode, int x, int y) {
+    /*public static void drawHexCode(GuiGraphicsExtractor graphics, String hexCode, int x, int y) {
      *///?} else {
-    private void drawHexCode(GuiGraphics graphics, String hexCode, int x, int y) {
+    public static void drawHexCode(GuiGraphics graphics, String hexCode, int x, int y) {
         //?}
         if (hexCode == null) return;
         for (int index = 0; index < Math.min(6, hexCode.length()); index++) {
@@ -443,6 +438,7 @@ public final class VocoCallerScreen
         if (!this.menu.moveRecentCallToSavedTop(row)) {
             return;
         }
+        this.syncCallStateToServer();
         this.selectedPosition = positionOf(0, true);
         this.restartCaretBlink();
     }
@@ -452,6 +448,7 @@ public final class VocoCallerScreen
             return;
         }
         int newRow = this.menu.moveSavedNumber(row, this.lastNavigationDirection);
+        if (newRow != row) this.syncCallStateToServer();
         this.selectedPosition = positionOf(newRow, true);
         this.restartCaretBlink();
     }
@@ -463,6 +460,7 @@ public final class VocoCallerScreen
         } else {
             this.menu.deleteRecentCall(row);
         }
+        this.syncCallStateToServer();
         this.ensureCaretOnFilledEntry();
         this.restartCaretBlink();
     }
@@ -538,43 +536,19 @@ public final class VocoCallerScreen
         if (this.minecraft == null || this.minecraft.player == null || this.minecraft.gameMode == null) {
             return;
         }
-        String before = this.menu.getCurrentDialed();
-        boolean completesCall =
-                VocoDialerMenu.isAddressButton(buttonId)
-                        || buttonId >= VocoDialerMenu.BUTTON_HEX_0
-                        && buttonId <= VocoDialerMenu.BUTTON_HEX_F
-                        && before != null
-                        && before.length() == 5;
         if (!this.menu.clickMenuButton(this.minecraft.player, buttonId)) {
             return;
         }
-        if (completesCall || VocoDialerMenu.isChoiceButton(buttonId)) {
-            this.syncCallStateToServer();
-        }
-        VocoDialerActionPayload payload = new VocoDialerActionPayload(
-                this.menu.containerId, buttonId, this.menu.getRequestSequence(), this.menu.getChoiceToken());
-        //? if >=1.21.6 {
-        ClientPacketDistributor.sendToServer(payload);
-        //?} else {
-        /*PacketDistributor.sendToServer(payload);
-         *///?}
+        this.minecraft.player.connection.send(new VocoDialerActionPayload(
+                this.menu.containerId, buttonId, this.menu.getRequestSequence(), this.menu.getChoiceToken()));
     }
 
     private void syncCallStateToServer() {
+        if (this.minecraft == null || this.minecraft.player == null) return;
         VocoCallerStatePayload payload =
                 new VocoCallerStatePayload(
                         this.menu.containerId, this.menu.getPhoneHex(), this.menu.copyRecentAddresses(), this.menu.copySavedAddresses());
-        //? if >=1.21.6 {
-        ClientPacketDistributor.sendToServer(payload);
-        //?} else {
-        /*PacketDistributor.sendToServer(payload);
-         *///?}
-    }
-
-    @Override
-    public void onClose() {
-        this.syncCallStateToServer();
-        super.onClose();
+        this.minecraft.player.connection.send(payload);
     }
 
     @Override

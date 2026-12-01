@@ -198,6 +198,15 @@ public final class PearlCampfireBlockEntity extends PearlCopycatBlockEntity {
         *///?}
     }
 
+    public static boolean canImport(CampfireBlockEntity source, CompoundTag data, Level level) {
+        if (source.getClass() == CampfireBlockEntity.class) return true;
+        var vanilla = new CampfireBlockEntity(source.getBlockPos(), Blocks.CAMPFIRE.defaultBlockState());
+        vanilla.setLevel(level);
+        loadCampfireData(vanilla, data, level);
+        return ItemStack.listMatches(source.getItems(), vanilla.getItems())
+                && data.equals(vanilla.saveWithoutMetadata(level.registryAccess()));
+    }
+
     public void importCampfireData(CompoundTag data) {
         Level level = getLevel();
         if (level == null) return;

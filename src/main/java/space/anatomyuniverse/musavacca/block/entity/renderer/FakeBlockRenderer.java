@@ -17,11 +17,11 @@ import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import space.anatomyuniverse.musavacca.block.ModBlocks;
 import space.anatomyuniverse.musavacca.render.BlockTint;
 import space.anatomyuniverse.musavacca.render.DirectRenderTypes;
 import space.anatomyuniverse.musavacca.render.FakeBlockModel;
 import space.anatomyuniverse.musavacca.tint.BlockTintData;
-import space.anatomyuniverse.musavacca.block.ModBlocks;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -90,9 +90,7 @@ public final class FakeBlockRenderer<T extends BlockEntity> implements BlockEnti
     public void extractRenderState(T entity, State state, float partialTick, Vec3 camera,
                                    ModelFeatureRenderer.CrumblingOverlay overlay) {
         BlockEntityRenderState.extractBase(entity, state, overlay);
-        state.batches = List.of();
-        if (!(entity.getLevel() instanceof ClientLevel level)) return;
-        state.batches = capture(entity, level);
+        state.batches = entity.getLevel() instanceof ClientLevel level ? capture(entity, level) : List.of();
     }
 
     @Override
@@ -134,11 +132,14 @@ public final class FakeBlockRenderer<T extends BlockEntity> implements BlockEnti
         BlockState state = entity.getBlockState();
         capture(level, pos, state, 0, batches);
         if (lowerDoor(state)) {
-            BlockState upper = level.getBlockState(pos.above());
+            BlockPos upperPos = pos.above();
+            BlockState upper = level.getBlockState(upperPos);
             if (upper.is(state.getBlock()) && upper.getValue(DoorBlock.HALF) == DoubleBlockHalf.UPPER
-                    && level.getBlockEntity(pos.above()) == null) capture(level, pos.above(), upper, 1, batches);
+                    && level.getBlockEntity(upperPos) == null) {
+                capture(level, upperPos, upper, 1, batches);
+            }
         }
-        return List.copyOf(batches);
+        return batches;
     }
 
     private void capture(ClientLevel level, BlockPos pos, BlockState state, int dy, List<Batch> output) {
@@ -189,7 +190,7 @@ public final class FakeBlockRenderer<T extends BlockEntity> implements BlockEnti
         }
         *///?}
         //?}
-        capture.groups.forEach((type, quads) -> output.add(new Batch(type, new Matrix4f(capture.transform), List.copyOf(quads))));
+        capture.groups.forEach((type, quads) -> output.add(new Batch(type, capture.transform, quads)));
     }
 
     private static boolean lowerDoor(BlockState state) {

@@ -6,11 +6,12 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import space.anatomyuniverse.musavacca.block.ModBlocks;
+import space.anatomyuniverse.musavacca.tint.SpriteTint;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 //? if <26.1 {
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
@@ -26,7 +27,6 @@ import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 //? if <1.21.5 {
 /*import net.minecraft.client.renderer.block.BlockModelShaper;
 import net.minecraft.client.resources.model.BakedModel;
-import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import net.neoforged.neoforge.common.util.TriState;
 
@@ -91,13 +91,11 @@ public final class MusaRenderLayers {
         }
     }
 
-    private static Properties properties(BlockState state) {
-        Block block = state.getBlock();
+    private static Properties properties(Block block) {
         return new Properties(NO_AO_BLOCKS.contains(block), NO_DIRECTIONAL_SHADE_BLOCKS.contains(block));
     }
 
-    private static List<BakedQuad> applyProperties(List<BakedQuad> source, Properties properties) {
-        List<BakedQuad> quads = source;
+    private static List<BakedQuad> applyProperties(List<BakedQuad> quads, Properties properties) {
         //? if >=26.1 {
         /*if (!properties.noShade() && !properties.noAo()) return quads;
         *///?} else {
@@ -113,7 +111,7 @@ public final class MusaRenderLayers {
                     quad.packedUV0(), quad.packedUV1(), quad.packedUV2(), quad.packedUV3(), quad.direction(), info,
                     quad.bakedNormals(), quad.bakedColors());
             *///?} else {
-            if (!shaded(quad)) continue;
+            if (!BlockTint.shaded(quad)) continue;
             BakedQuad changed = copyWithoutShade(quad);
             //?}
             if (result == null) result = new ArrayList<>(quads);
@@ -130,8 +128,6 @@ public final class MusaRenderLayers {
         });
     }
 
-    //?}
-    //? if <26.1 {
     private static void setLayer(Block block, boolean cutout) {
         //? if >=1.21.6 {
         ItemBlockRenderTypes.setRenderLayer(block, cutout ? ChunkSectionLayer.CUTOUT : ChunkSectionLayer.TRANSLUCENT);
@@ -142,43 +138,42 @@ public final class MusaRenderLayers {
     //?}
 
     public static void onModifyBakingResult(ModelEvent.ModifyBakingResult event) {
-        space.anatomyuniverse.musavacca.tint.SpriteTint.reset();
+        SpriteTint.reset();
         ImbuedBlockItemModel.register(event);
-        //? if >=1.21.5 {
+        //? if >=1.21.4 {
         var models = event.getBakingResult().blockStateModels();
-        models.replaceAll((state, original) -> {
-            Properties p = properties(state);
-            return p.any() ? new ForcedStateModel(original, p) : original;
-        });
-        Map<BlockState, BlockStateModel> sources = Map.copyOf(models);
-        models.replaceAll((state, original) -> FakeBlockModel.applies(state)
-                ? new FakeBlockModel(state, original, sources::get) : original);
-        //?} else if >=1.21.4 {
-        /*replaceModels(event.getBakingResult().blockStateModels());
-        *///?} else {
-        /*replaceModels(event.getModels());
+        //?} else {
+        /*var models = event.getModels();
         *///?}
-    }
-
-    //? if <1.21.5 {
-    /*private static void replaceModels(Map<ModelResourceLocation, BakedModel> models) {
+        //? if >=1.21.5 {
+        Function<BlockState, BlockStateModel> lookup = models::get;
+        //?} else {
+        /*Function<BlockState, BakedModel> lookup = state -> models.get(BlockModelShaper.stateToModelLocation(state));
+        *///?}
         for (var holder : ModBlocks.BLOCKS.getEntries()) {
-            for (BlockState state : holder.get().getStateDefinition().getPossibleStates()) {
-                Properties p = properties(state);
-                if (p.any()) models.computeIfPresent(BlockModelShaper.stateToModelLocation(state),
-                        (key, original) -> new ForcedBakedModel(original, p));
+            Block block = holder.get();
+            Properties properties = properties(block);
+            boolean copy = FakeBlockModel.applies(block.defaultBlockState());
+            if (!copy && !properties.any()) continue;
+            for (BlockState state : block.getStateDefinition().getPossibleStates()) {
+                //? if >=1.21.5 {
+                var key = state;
+                //?} else {
+                /*var key = BlockModelShaper.stateToModelLocation(state);
+                *///?}
+                var model = models.get(key);
+                if (model == null) continue;
+                if (properties.any()) {
+                    //? if >=1.21.5 {
+                    model = new ForcedStateModel(model, properties);
+                    //?} else {
+                    /*model = new ForcedBakedModel(model, properties);
+                    *///?}
+                }
+                models.put(key, copy ? new FakeBlockModel(state, model, lookup) : model);
             }
         }
-        Map<ModelResourceLocation, BakedModel> sources = Map.copyOf(models);
-        for (var holder : ModBlocks.BLOCKS.getEntries()) {
-            for (BlockState state : holder.get().getStateDefinition().getPossibleStates()) {
-                if (FakeBlockModel.applies(state)) models.computeIfPresent(BlockModelShaper.stateToModelLocation(state),
-                        (key, original) -> new FakeBlockModel(state, original,
-                                material -> sources.get(BlockModelShaper.stateToModelLocation(material))));
-            }
-        }
     }
-    *///?}
 
     //? if >=1.21.5 {
     private static final class ForcedStateModel extends DelegateBlockStateModel {
@@ -352,16 +347,6 @@ public final class MusaRenderLayers {
     }
     *///?}
 
-    //? if >=1.21.5 <26.1 {
-    private static boolean shaded(BakedQuad quad) {
-        return quad.shade();
-    }
-    //?} else if <1.21.5 {
-    /*private static boolean shaded(BakedQuad quad) {
-        return quad.isShade();
-    }
-    *///?}
-
     //? if <26.1 {
     private static BakedQuad copyWithoutShade(BakedQuad quad) {
         //? if >=1.21.11 {
@@ -382,28 +367,9 @@ public final class MusaRenderLayers {
                 quad.bakedNormals(),
                 quad.bakedColors(),
                 quad.hasAmbientOcclusion());
-        *///?} else if >=1.21.5 {
-        return new BakedQuad(
-                quad.vertices(),
-                quad.tintIndex(),
-                quad.direction(),
-                quad.sprite(),
-                false,
-                quad.lightEmission(),
-                quad.hasAmbientOcclusion());
-        //?} else if >=1.21.3 {
-        /*return new BakedQuad(
-                quad.getVertices(),
-                quad.getTintIndex(),
-                quad.getDirection(),
-                quad.getSprite(),
-                false,
-                quad.getLightEmission(),
-                quad.hasAmbientOcclusion());
         *///?} else {
-        /*return new BakedQuad(
-                quad.getVertices(), quad.getTintIndex(), quad.getDirection(), quad.getSprite(), false, quad.hasAmbientOcclusion());
-        *///?}
+        return BlockTint.copy(quad, BlockTint.vertices(quad), BlockTint.tintIndex(quad), BlockTint.sprite(quad), false);
+        //?}
     }
     //?}
 

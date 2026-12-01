@@ -48,6 +48,7 @@ import space.anatomyuniverse.musavacca.door.MusavaccaDoorTeleportNetwork;
 import space.anatomyuniverse.musavacca.door.MusavaccaDoorTeleportTransform;
 import space.anatomyuniverse.musavacca.item.ModItems;
 import space.anatomyuniverse.musavacca.particle.ModParticleTypes;
+import space.anatomyuniverse.musavacca.particle.tinted.ParticleCapture;
 import space.anatomyuniverse.musavacca.teleport.HexTeleportDirectory;
 //? if <1.21.2 {
 /*import net.minecraft.world.ItemInteractionResult;
@@ -133,7 +134,7 @@ public final class MusavaccaPortalDoorBlock extends DoorBlock implements EntityB
             int side = random.nextBoolean() ? 1 : -1;
             double nx = facing.getStepX() * side;
             double nz = facing.getStepZ() * side;
-            level.addParticle(particle, center.x + nx * 0.125D, center.y, center.z + nz * 0.125D, nx * 0.04D, 0.01D, nz * 0.04D);
+            ParticleCapture.spawnGlyph(level, particle, blockEntity.getHexColor(), center.x + nx * 0.125D, center.y, center.z + nz * 0.125D, nx * 0.04D, 0.01D, nz * 0.04D);
             return;
         }
         AABB panel = MusavaccaPortalDoorHitboxes.portalPanel(state).bounds();
@@ -151,7 +152,7 @@ public final class MusavaccaPortalDoorBlock extends DoorBlock implements EntityB
             z = pos.getZ() + (panel.minZ + panel.maxZ) * 0.5D + 0.25D * side;
             dz = random.nextFloat() * 2.0F * side;
         }
-        level.addParticle(particle, x, y, z, dx, dy, dz);
+        ParticleCapture.spawnGlyph(level, particle, blockEntity.getHexColor(), x, y, z, dx, dy, dz);
     }
 
     //? if >=1.21.2 {
@@ -411,8 +412,12 @@ public final class MusavaccaPortalDoorBlock extends DoorBlock implements EntityB
         MusavaccaPortalDoorBlockEntity blockEntity = level.getBlockEntity(lowerPos) instanceof MusavaccaPortalDoorBlockEntity found ? found : null;
         boolean portal = blockEntity != null && MusavaccaDoorTeleportNetwork.refresh(blockEntity);
         boolean litPortal = blockEntity != null && blockEntity.hasHexColor();
-        if (lit && litPortal && !portal && PearlSlotIgnition.unchargeAndRefund(lowerState, level, lowerPos, pearlSlot(lowerState))) {
+        if (lit && litPortal && !portal) {
+            if (!PearlSlotIgnition.unchargeAndRefund(lowerState, level, lowerPos, pearlSlot(lowerState))) return;
+            BlockState current = level.getBlockState(lowerPos);
+            if (level.getBlockEntity(lowerPos) != blockEntity || !current.is(lowerState.getBlock()) || current.getValue(LIT)) return;
             lit = false;
+            litPortal = blockEntity.hasHexColor();
         }
         setVisualState(level, lowerPos, lit, litPortal, portal);
         setVisualState(level, lowerPos.above(), lit, litPortal, portal);

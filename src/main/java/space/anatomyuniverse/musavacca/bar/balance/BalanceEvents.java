@@ -9,6 +9,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+import space.anatomyuniverse.musavacca.block.custom.logic.VocoDustRide;
 import space.anatomyuniverse.musavacca.item.ModItems;
 //? if >=26.3 {
 /*import net.minecraft.util.Prediction;
@@ -36,7 +37,7 @@ public final class BalanceEvents {
     }
 
     private static void onWithdraw(BalanceWithdrawPayload payload, IPayloadContext context) {
-        if (!(context.player() instanceof ServerPlayer player) || !player.isAlive() || player.isSpectator()) return;
+        if (!(context.player() instanceof ServerPlayer player) || !player.isAlive() || player.isSpectator() || VocoDustRide.isRiding(player)) return;
         int amount = Math.min(BalanceApi.getBalance(player), payload.bulk() ? 64 : 1);
         if (amount == 0 || !BalanceApi.deductBalance(player, amount)) return;
         //? if >=26.3 {

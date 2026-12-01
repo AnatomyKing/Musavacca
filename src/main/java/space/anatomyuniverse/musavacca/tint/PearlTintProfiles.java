@@ -7,6 +7,7 @@ import java.util.Objects;
 
 public final class PearlTintProfiles {
     public static final Settings PORTAL_BLOCK = settings(2.0F, 0.5F, 0.62F, 0.27F, 0.86F);
+    public static final Settings PORTAL_GLYPH = settings(2.0F, 0.5F, 0.62F, 0.27F, 0.86F);
 
     public static final Settings FIRE_BLOCK = settings(1.0F, 0.5F, 0.0F, 0.86F);
 

@@ -13,18 +13,11 @@ import space.anatomyuniverse.musavacca.gui.menu.payloads.VocoDialerActionPayload
 import space.anatomyuniverse.musavacca.gui.menu.payloads.VocoDialerChoicesPayload;
 import space.anatomyuniverse.musavacca.gui.voco.VocoCameraSelectionPayload;
 import space.anatomyuniverse.musavacca.gui.voco.VocoCameraStartPayload;
-import space.anatomyuniverse.musavacca.gui.voco.VocoDustRideCancelPayload;
 //? if <1.21.6 {
 /*import space.anatomyuniverse.musavacca.bar.balance.ClientBalanceData;
-*///?}
-//? if <1.21.6 {
-/*import space.anatomyuniverse.musavacca.bar.hunger.ClientBonusHungerData;
-*///?}
-//? if <1.21.6 {
-/*import space.anatomyuniverse.musavacca.effect.playerstatus.PlayerStatusClient;
-*///?}
-//? if <1.21.6 {
-/*import space.anatomyuniverse.musavacca.gui.voco.VocoCameraClient;
+import space.anatomyuniverse.musavacca.bar.hunger.ClientBonusHungerData;
+import space.anatomyuniverse.musavacca.effect.playerstatus.PlayerStatusClient;
+import space.anatomyuniverse.musavacca.gui.voco.VocoCameraClient;
 import space.anatomyuniverse.musavacca.gui.ModMenuEvents;
 *///?}
 
@@ -71,10 +64,9 @@ public final class ModNetworking {
                         (payload, context) -> ModMenuEvents.applyDialerChoices(payload))
                 *///?}
                 .playToServer(VocoCameraSelectionPayload.TYPE, VocoCameraSelectionPayload.STREAM_CODEC, VocoCameraSelectionPayload::handle)
-                .playToServer(FlintAndPearlColorPayload.TYPE, FlintAndPearlColorPayload.STREAM_CODEC, FlintAndPearlColorPayload::handle)
                 .playToServer(VocoCallerStatePayload.TYPE, VocoCallerStatePayload.STREAM_CODEC, VocoCallerStatePayload::handle)
                 .playToServer(VocoDialerActionPayload.TYPE, VocoDialerActionPayload.STREAM_CODEC, VocoDialerActionPayload::handle)
-                .playToServer(PlayerStatusActionPayload.TYPE, PlayerStatusActionPayload.STREAM_CODEC, PlayerStatusActionPayload::handle)
-                .playToServer(VocoDustRideCancelPayload.TYPE, VocoDustRideCancelPayload.STREAM_CODEC, VocoDustRideCancelPayload::handle);
+                .playToServer(PlayerStatusActionPayload.TYPE, PlayerStatusActionPayload.STREAM_CODEC, PlayerStatusActionPayload::handle);
+        event.registrar("2").playToServer(FlintAndPearlColorPayload.TYPE, FlintAndPearlColorPayload.STREAM_CODEC, FlintAndPearlColorPayload::handle);
     }
 }

@@ -23,11 +23,6 @@ import net.minecraft.resources.ResourceLocation;
 //? if >=1.21.6 {
 import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlersEvent;
 //?}
-//? if >=1.21.7 {
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
-//?} else {
-/*import net.neoforged.neoforge.network.PacketDistributor;
-*///?}
 //? if <26.3 {
 import org.lwjgl.glfw.GLFW;
 //?}
@@ -106,11 +101,7 @@ public final class BalanceClientModEvents {
             boolean bulk = Screen.hasShiftDown();
              //?}
 
-            //? if >=1.21.7 {
-            ClientPacketDistributor.sendToServer(new BalanceWithdrawPayload(bulk));
-            //?} else {
-            /*PacketDistributor.sendToServer(new BalanceWithdrawPayload(bulk));
-             *///?}
+            minecraft.player.connection.send(new BalanceWithdrawPayload(bulk));
         }
     }
 }

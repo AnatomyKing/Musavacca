@@ -57,7 +57,8 @@ public final class PotassiumArmorItem
     }
     //?} else {
     /*public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-        return player.isShiftKeyDown() ? PotassiumItem.startEating(player, hand) : super.use(level, player, hand);
+        if (!player.isShiftKeyDown()) return super.use(level, player, hand);
+        return new InteractionResultHolder<>(PotassiumItem.startEating(player, hand), player.getItemInHand(hand));
     }
     *///?}
 

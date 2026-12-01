@@ -1,8 +1,12 @@
 package space.anatomyuniverse.musavacca.particle.tinted;
 
 import net.minecraft.client.particle.Particle;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+import space.anatomyuniverse.musavacca.particle.particles.PearlGlyphPortalParticle;
+import space.anatomyuniverse.musavacca.tint.PearlTintProfiles;
 
 import java.util.function.Supplier;
 
@@ -19,6 +23,12 @@ public final class ParticleCapture {
             this.tint = tint;
             this.offset = offset;
         }
+    }
+
+    public static void spawnGlyph(Level level, SimpleParticleType particle, int color,
+                                  double x, double y, double z, double dx, double dy, double dz) {
+        run(ParticleTint.of(color, PearlTintProfiles.PORTAL_GLYPH, p -> p instanceof PearlGlyphPortalParticle),
+                Vec3.ZERO, () -> level.addParticle(particle, x, y, z, dx, dy, dz));
     }
 
     public static void run(@Nullable ParticleTint tint, Vec3 offset, Runnable emit) {

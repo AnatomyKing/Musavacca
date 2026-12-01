@@ -8,6 +8,7 @@ import space.anatomyuniverse.musavacca.effect.playerstatus.PlayerStatusClient;
 import space.anatomyuniverse.musavacca.entity.ModEntityRenderers;
 import space.anatomyuniverse.musavacca.entity.projectile.PotassiumProjectileRenderer;
 import space.anatomyuniverse.musavacca.gui.ModMenuEvents;
+import space.anatomyuniverse.musavacca.gui.tooltip.HexTooltipClient;
 import space.anatomyuniverse.musavacca.gui.voco.VocoCameraClientModEvents;
 import space.anatomyuniverse.musavacca.item.custom.potassium.PotassiumDropProtection;
 import space.anatomyuniverse.musavacca.particle.ModParticleProviders;
@@ -40,6 +41,7 @@ public final class MusaClient {
         *///?}
         ModMenuEvents.register(modBus);
         VocoCallerTooltipClient.register(modBus);
+        HexTooltipClient.register(modBus);
         ModEntityRenderers.register(modBus);
         modBus.addListener(PotassiumProjectileRenderer::register);
         PotassiumDropProtection.register();

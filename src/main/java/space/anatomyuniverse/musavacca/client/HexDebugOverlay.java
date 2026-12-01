@@ -2,8 +2,10 @@ package space.anatomyuniverse.musavacca.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.component.DataComponentMap;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -37,9 +39,11 @@ public final class HexDebugOverlay {
 
     private static DataComponentMap getLookedAtComponents() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || !(mc.hitResult instanceof BlockHitResult hit)) return null;
+        if (mc.level == null || !(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return null;
         BlockEntity blockEntity = mc.level.getBlockEntity(hit.getBlockPos());
-        return blockEntity == null ? null : blockEntity.collectComponents();
+        if (blockEntity == null) return null;
+        var type = BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(blockEntity.getType());
+        return type != null && type.getNamespace().equals("minecraft") ? blockEntity.components() : blockEntity.collectComponents();
     }
 
     private static void addHexDebugLines(Consumer<String> sink) {

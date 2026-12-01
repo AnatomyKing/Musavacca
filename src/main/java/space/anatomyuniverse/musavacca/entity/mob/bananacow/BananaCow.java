@@ -201,7 +201,7 @@ public class BananaCow extends Cow implements IShearable {
             return InteractionResult.SUCCESS;
         }
         if (player.isShiftKeyDown() && this.canBananaCowBeEaten()) {
-            if (!this.level().isClientSide() && this.level() instanceof ServerLevel serverLevel) {
+            if (this.level() instanceof ServerLevel serverLevel) {
                 this.eatBananaCow(serverLevel, player);
             }
             return InteractionResult.SUCCESS;
@@ -216,7 +216,7 @@ public class BananaCow extends Cow implements IShearable {
         this.playBananaCowSound(level, SoundEvents.GENERIC_EAT, 1.0F, 1.0F);
         this.playBananaCowSound(level, SoundEvents.PLAYER_BURP, 0.55F, 1.15F);
         float damage = nextBites >= MAX_EATEN_BITES_BEFORE_DEATH ? 1000.0F : 2.0F;
-        //? if >=1.21.6 {
+        //? if >=1.21.2 {
         this.hurtServer(level, this.damageSources().playerAttack(player), damage);
         //?} else {
         /*this.hurt(this.damageSources().playerAttack(player), damage);

@@ -32,6 +32,7 @@ import space.anatomyuniverse.musavacca.block.entity.custom.PearlPortalBlockEntit
 import space.anatomyuniverse.musavacca.economy.EconomyConfig;
 import space.anatomyuniverse.musavacca.economy.TeleportEconomy;
 import space.anatomyuniverse.musavacca.particle.ModParticleTypes;
+import space.anatomyuniverse.musavacca.particle.tinted.ParticleCapture;
 import space.anatomyuniverse.musavacca.portal.PearlPortalFrame;
 import space.anatomyuniverse.musavacca.portal.PearlPortalNetwork;
 import space.anatomyuniverse.musavacca.portal.PearlPortalTransform;
@@ -187,7 +188,8 @@ public class PearlPortalBlock extends Block implements Portal, EntityBlock {
         PearlPortalTransform.Result transform = PearlPortalTransform.calculate(entity, sourcePortal, targetPortal);
         EntityDimensions dimensions = entity.getDimensions(entity.getPose());
         Vec3 safePos = PortalShape.findCollisionFreePosition(transform.position(), targetLevel, entity, dimensions);
-        if (!TeleportEconomy.tryCharge(entity, EconomyConfig.pearlPortalTeleportCost())) return null;
+        int cost = EconomyConfig.pearlPortalTeleportCost();
+        if (!TeleportEconomy.canAfford(entity, cost)) return null;
         HexTeleportPreloader.prepare(entity, targetLevel, safePos);
         BlockPos safeBlockPos = BlockPos.containing(safePos);
         var postTeleport =
@@ -197,16 +199,25 @@ public class PearlPortalBlock extends Block implements Portal, EntityBlock {
                 /*DimensionTransition
                 *///?}
                         .PLAY_PORTAL_SOUND.then(teleportedEntity -> {
+                    if (teleportedEntity == entity) TeleportEconomy.tryCharge(teleportedEntity, cost);
                     teleportedEntity.setPortalCooldown();
                     teleportedEntity.setDeltaMovement(transform.deltaMovement());
                     teleportedEntity.placePortalTicket(safeBlockPos);
                 });
         //? if >=1.21.2 {
         return new TeleportTransition(
-                targetLevel, safePos, transform.deltaMovement(), transform.yRot(), transform.xRot(), Set.of(), postTeleport);
         //?} else {
-        /*return new DimensionTransition(targetLevel, safePos, transform.deltaMovement(), transform.yRot(), transform.xRot(), postTeleport);
+        /*return new DimensionTransition(
         *///?}
+                targetLevel,
+                safePos,
+                transform.deltaMovement(),
+                transform.yRot(),
+                transform.xRot(),
+                //? if >=1.21.2 {
+                Set.of(),
+                //?}
+                postTeleport);
     }
 
     @Override
@@ -255,7 +266,7 @@ public class PearlPortalBlock extends Block implements Portal, EntityBlock {
                 dy = random.nextFloat() * 2.0F * side;
             }
         }
-        level.addParticle(particle, x, y, z, dx, dy, dz);
+        ParticleCapture.spawnGlyph(level, particle, pearlPortalBe.getHexColor(), x, y, z, dx, dy, dz);
     }
 
     @Override

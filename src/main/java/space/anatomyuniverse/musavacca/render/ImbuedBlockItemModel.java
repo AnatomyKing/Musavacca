@@ -23,6 +23,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 //? if >=1.21.11 {
 /*import net.minecraft.client.renderer.rendertype.RenderType;
@@ -32,7 +35,6 @@ import net.minecraft.client.renderer.RenderType;
 //? if >=26.1 {
 /*import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
-import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.resources.model.cuboid.ItemTransform;
 import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.client.renderer.item.CuboidItemModelWrapper;
@@ -67,6 +69,8 @@ import net.neoforged.neoforge.client.model.BakedModelWrapper;
 *///?}
 
 public final class ImbuedBlockItemModel {
+    private static final Direction[] DIRECTIONS = Direction.values();
+
     private ImbuedBlockItemModel() {}
 
     private record Appearance(BlockState material, int hex, long revision) {
@@ -79,7 +83,7 @@ public final class ImbuedBlockItemModel {
         }
     }
 
-    private record Mesh(List<BakedQuad> quads,
+    private record Mesh(List<BakedQuad> quads, Map<RenderType, List<BakedQuad>> groups,
             //? if >=26.1 {
             /*Material.Baked particle
             *///?} else {
@@ -94,21 +98,16 @@ public final class ImbuedBlockItemModel {
         }
     }
 
-    private static RenderType type(BakedQuad quad) {
-        return DirectRenderTypes.item(BlockTint.sprite(quad).atlasLocation(),
-                //? if >=26.1 {
-                /*quad.materialInfo().layer() == ChunkSectionLayer.TRANSLUCENT
-                *///?} else {
-                true
-                //?}
-        );
+    private static void collect(Function<Direction, List<BakedQuad>> faces, Consumer<BakedQuad> output) {
+        for (Direction side : DIRECTIONS) faces.apply(side).forEach(output);
+        faces.apply(null).forEach(output);
     }
 
     @Nullable
     private static Mesh prepare(Appearance appearance) {
         BlockState material = appearance.material();
         var mc = Minecraft.getInstance();
-        List<BakedQuad> source = new ArrayList<>();
+        Map<Boolean, List<BakedQuad>> source = new TreeMap<>();
         //? if >=26.1 {
         /*var model = mc.getModelManager().getBlockStateModelSet().get(material);
         List<BlockStateModelPart> parts = new ArrayList<>();
@@ -119,30 +118,42 @@ public final class ImbuedBlockItemModel {
         //? if >=1.21.5 {
         model.collectParts(RandomSource.create(42), parts);
         for (var part : parts) {
-            for (Direction side : Direction.values()) source.addAll(part.getQuads(side));
-            source.addAll(part.getQuads(null));
+            //? if >=26.1 {
+            /*collect(part::getQuads, quad -> source.computeIfAbsent(DirectRenderTypes.translucent(quad.materialInfo().layer()),
+                    ignored -> new ArrayList<>()).add(quad));
+            *///?} else {
+            boolean translucent = DirectRenderTypes.translucent(part.getRenderType(material));
+            collect(part::getQuads, source.computeIfAbsent(translucent, ignored -> new ArrayList<>())::add);
+            //?}
         }
         //?} else {
         /*BakedModel model = mc.getBlockRenderer().getBlockModel(material);
-        for (Direction side : Direction.values())
-            source.addAll(model.getQuads(material, side, RandomSource.create(42), ModelData.EMPTY, null));
-        source.addAll(model.getQuads(material, null, RandomSource.create(42), ModelData.EMPTY, null));
-        *///?}
-        if (source.isEmpty()) return null;
-        BlockTint tint = BlockTint.forImbued(appearance.hex());
-        tint.prepareMaterial(List.of(source), (quads, side) -> side == null ? quads : List.of());
-        List<BakedQuad> quads = new ArrayList<>(source.size());
-        for (BakedQuad quad : source) {
-            BakedQuad face = tint.apply(quad);
-            if (face == null) continue;
-            boolean recolored = face != quad;
-            BakedQuad colored = BlockTint.bake(face, recolored ? 0xFFFFFF : MusavaccaTints.NO_TINT, recolored, true, Vec3.ZERO);
-            //? if >=26.1 {
-            /*colored = itemMaterial(colored);
-            *///?}
-            quads.add(colored);
+        for (RenderType layer : model.getRenderTypes(material, RandomSource.create(42), ModelData.EMPTY)) {
+            var faces = source.computeIfAbsent(DirectRenderTypes.translucent(layer), ignored -> new ArrayList<>());
+            collect(side -> model.getQuads(material, side, RandomSource.create(42), ModelData.EMPTY, layer), faces::add);
         }
-        return new Mesh(List.copyOf(quads),
+        *///?}
+        BlockTint tint = BlockTint.forImbued(appearance.hex());
+        tint.prepareMaterial(source.values(), (faces, side) -> side == null ? faces : List.of());
+        List<BakedQuad> quads = new ArrayList<>();
+        Map<RenderType, List<BakedQuad>> groups = new LinkedHashMap<>();
+        source.forEach((translucent, faces) -> {
+            for (BakedQuad quad : faces) {
+                BakedQuad face = tint.apply(quad);
+                if (face == null) continue;
+                boolean recolored = face != quad;
+                BakedQuad colored = BlockTint.bake(face, recolored ? 0xFFFFFF : MusavaccaTints.NO_TINT, recolored, true, Vec3.ZERO);
+                RenderType type = DirectRenderTypes.item(BlockTint.sprite(colored).atlasLocation(), translucent);
+                //? if >=26.1 {
+                /*colored = itemMaterial(colored, type);
+                *///?}
+                groups.computeIfAbsent(type, ignored -> new ArrayList<>()).add(colored);
+                quads.add(colored);
+            }
+        });
+        if (quads.isEmpty()) return null;
+        groups.replaceAll((type, faces) -> List.copyOf(faces));
+        return new Mesh(List.copyOf(quads), groups,
                 //? if >=26.1 {
                 /*parts.getFirst().particleMaterial()
                 *///?} else if >=1.21.5 {
@@ -153,21 +164,17 @@ public final class ImbuedBlockItemModel {
         );
     }
 
-    private static Map<RenderType, List<BakedQuad>> groups(Mesh mesh) {
-        Map<RenderType, List<BakedQuad>> groups = new LinkedHashMap<>();
-        for (BakedQuad quad : mesh.quads()) groups.computeIfAbsent(type(quad), ignored -> new ArrayList<>()).add(quad);
-        groups.replaceAll((type, quads) -> List.copyOf(quads));
-        return groups;
-    }
-
     //? if >=26.1 {
-    /*private static BakedQuad itemMaterial(BakedQuad quad) {
+    /*private static BakedQuad itemMaterial(BakedQuad quad, RenderType type) {
         var info = quad.materialInfo();
-        var texture = info.sprite().atlasLocation();
-        var material = new BakedQuad.MaterialInfo(info.sprite(), info.layer(), type(quad),
+        //? if >=26.3 {
+        /^var texture = info.sprite().atlasLocation();
+        boolean translucent = DirectRenderTypes.translucent(info.layer());
+        ^///?}
+        var material = new BakedQuad.MaterialInfo(info.sprite(), info.layer(), type,
                 //? if >=26.3 {
-                /^DirectRenderTypes.itemGlint(texture, info.layer() == ChunkSectionLayer.TRANSLUCENT, false),
-                DirectRenderTypes.itemGlint(texture, info.layer() == ChunkSectionLayer.TRANSLUCENT, true),
+                /^DirectRenderTypes.itemGlint(texture, translucent, false),
+                DirectRenderTypes.itemGlint(texture, translucent, true),
                 info.tintIndex(), info.shadeDirectionOverride(),
                 ^///?} else {
                 info.tintIndex(), info.shade(),
@@ -213,7 +220,7 @@ public final class ImbuedBlockItemModel {
                     Mesh mesh = prepare(value);
                     if (mesh == null) return List.of();
                     List<BakedModel> models = new ArrayList<>();
-                    groups(mesh).forEach((type, quads) -> models.add(legacy(fallback, quads, type)));
+                    mesh.groups().forEach((type, quads) -> models.add(legacy(fallback, quads, type)));
                     return List.copyOf(models);
                 });
                 if (passes != null && !passes.isEmpty()) return passes;
@@ -246,7 +253,7 @@ public final class ImbuedBlockItemModel {
         );
         //?}
         List<ItemModel> layers = new ArrayList<>();
-        groups(mesh).forEach((type, quads) -> {
+        mesh.groups().forEach((type, quads) -> {
             //? if >=26.3 {
             /*var packed = ItemQuads.split(quads);
             *///?} else if <1.21.5 {

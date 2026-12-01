@@ -24,6 +24,7 @@ import space.anatomyuniverse.musavacca.block.custom.MusavaccaPortalDoorBlock;
 import space.anatomyuniverse.musavacca.block.custom.MusavaccaPortalTrapdoorBlock;
 import space.anatomyuniverse.musavacca.block.custom.VocoPostBlock;
 import space.anatomyuniverse.musavacca.block.custom.VocoTableBlock;
+import space.anatomyuniverse.musavacca.block.custom.logic.VocoDustReturn;
 import space.anatomyuniverse.musavacca.block.custom.logic.VocoReceptorLogic.ReceptorPosition;
 import space.anatomyuniverse.musavacca.block.custom.logic.VocoTeleportLogic;
 import space.anatomyuniverse.musavacca.block.entity.custom.MusavaccaPortalDoorBlockEntity;
@@ -238,7 +239,7 @@ public final class HexTeleportResolver {
         if (!(level.getBlockEntity(pos) instanceof PearlPortalBlockEntity portalBe)) {
             return false;
         }
-        return portalBe.isValidPortalTile()
+        return portalBe.isValidPortalTile() && portalBe.isOriginBlock()
                 && endpoint.endpointId().equals(portalBe.getPortalId())
                 && portalBe.getGlyph() == endpoint.glyph()
                 && HexTeleportDirectory.normalizeHex(portalBe.getHexColor()) == endpoint.hexColor();
@@ -324,7 +325,9 @@ public final class HexTeleportResolver {
         keepChunkLoaded(level, BlockPos.containing(target.pos()));
         EntityDimensions body = player.getDimensions(Pose.STANDING);
         Vec3 exit = PortalShape.findCollisionFreePosition(target.pos(), level, player, body);
-        return level.noCollision(player, body.makeBoundingBox(exit))
+        if (!VocoDustReturn.safe(player, level, exit, player.getAbilities().flying)) return false;
+        player.stopRiding();
+        return player.level() == owner && !player.isPassenger()
                 && teleportToPosition(player, level, exit, target.facing().yawDegrees(), target.facing().pitchDegrees());
     }
 

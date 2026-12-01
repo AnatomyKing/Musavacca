@@ -15,8 +15,8 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.resources.Identifier;
 *///?} else {
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.RenderStateShard;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 //?}
 //? if >=1.21.11 <26.3 {
@@ -35,11 +35,26 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 *///?}
 
 public final class DirectRenderTypes {
+    private enum Pass {
+        SOLID(false, false), CUTOUT(false, false), TRANSLUCENT(false, true),
+        ITEM_CUTOUT(true, false), ITEM_TRANSLUCENT(true, true),
+        GLINT_CUTOUT(true, false), GLINT_TRANSLUCENT(true, true),
+        SPECIAL_GLINT_CUTOUT(true, false), SPECIAL_GLINT_TRANSLUCENT(true, true);
+
+        final boolean item;
+        final boolean translucent;
+
+        Pass(boolean item, boolean translucent) {
+            this.item = item;
+            this.translucent = translucent;
+        }
+    }
+
     private static final Map<Key, RenderType> TYPES = new HashMap<>();
     //? if >=1.21.11 {
-    /*private record Key(Identifier texture, int kind) {}
+    /*private record Key(Identifier texture, Pass pass) {}
     *///?} else {
-    private record Key(ResourceLocation texture, int kind) {}
+    private record Key(ResourceLocation texture, Pass pass) {}
     //?}
 
     private DirectRenderTypes() {}
@@ -52,12 +67,28 @@ public final class DirectRenderTypes {
             //?}
             //? if >=1.21.6 {
             ChunkSectionLayer layer) {
-        int kind = layer == ChunkSectionLayer.SOLID ? 0 : layer == ChunkSectionLayer.CUTOUT ? 1 : 2;
+        boolean solid = layer == ChunkSectionLayer.SOLID;
             //?} else {
             /*RenderType layer) {
-        int kind = layer == RenderType.solid() ? 0 : layer == RenderType.cutout() || layer == RenderType.cutoutMipped() ? 1 : 2;
+        boolean solid = layer == RenderType.solid();
             *///?}
-        return get(new Key(texture, kind));
+        return get(new Key(texture, solid ? Pass.SOLID : translucent(layer) ? Pass.TRANSLUCENT : Pass.CUTOUT));
+    }
+
+    static boolean translucent(
+            //? if >=1.21.6 {
+            ChunkSectionLayer layer) {
+        return switch (layer) {
+            case SOLID, CUTOUT -> false;
+            //? if <1.21.11 {
+            case CUTOUT_MIPPED -> false;
+            //?}
+            case null, default -> true;
+        };
+            //?} else {
+            /*RenderType layer) {
+        return layer != RenderType.solid() && layer != RenderType.cutout() && layer != RenderType.cutoutMipped();
+            *///?}
     }
 
     public static RenderType item(
@@ -67,12 +98,14 @@ public final class DirectRenderTypes {
             ResourceLocation texture,
             //?}
             boolean translucent) {
-        return get(new Key(texture, translucent ? 4 : 3));
+        return get(new Key(texture, translucent ? Pass.ITEM_TRANSLUCENT : Pass.ITEM_CUTOUT));
     }
 
     //? if >=26.3 {
     /*public static RenderType itemGlint(Identifier texture, boolean translucent, boolean special) {
-        return get(new Key(texture, (special ? 7 : 5) + (translucent ? 1 : 0)));
+        Pass pass = special ? (translucent ? Pass.SPECIAL_GLINT_TRANSLUCENT : Pass.SPECIAL_GLINT_CUTOUT)
+                : (translucent ? Pass.GLINT_TRANSLUCENT : Pass.GLINT_CUTOUT);
+        return get(new Key(texture, pass));
     }
     *///?}
 
@@ -83,21 +116,23 @@ public final class DirectRenderTypes {
     }
 
     private static RenderType create(Key key) {
-        boolean item = key.kind() >= 3;
-        boolean translucent = key.kind() == 2 || key.kind() == 4 || key.kind() == 6 || key.kind() == 8;
-        String name = "musavacca_direct_" + key.kind();
+        Pass pass = key.pass();
+        boolean item = pass.item;
+        boolean translucent = pass.translucent;
+        String name = "musavacca_direct_" + pass.ordinal();
         //? if >=1.21.11 {
         /*//? if >=26.1 {
         /^var itemPipeline = translucent ? RenderPipelines.ITEM_TRANSLUCENT : RenderPipelines.ITEM_CUTOUT;
         ^///?} else {
         var itemPipeline = translucent ? RenderPipelines.ITEM_ENTITY_TRANSLUCENT_CULL : RenderPipelines.ENTITY_CUTOUT;
         //?}
-        var pipeline = item ? itemPipeline : (key.kind() == 0 ? RenderTypes.solidMovingBlock()
+        var pipeline = item ? itemPipeline : (pass == Pass.SOLID ? RenderTypes.solidMovingBlock()
                 : translucent ? RenderTypes.translucentMovingBlock() : RenderTypes.cutoutMovingBlock()).pipeline();
         //? if >=26.3 {
-        /^if (key.kind() >= 5) pipeline = key.kind() < 7
-                ? (translucent ? RenderPipelines.ITEM_TRANSLUCENT_GLINT : RenderPipelines.ITEM_CUTOUT_GLINT)
-                : (translucent ? RenderPipelines.ITEM_TRANSLUCENT_GLINT_SPECIAL : RenderPipelines.ITEM_CUTOUT_GLINT_SPECIAL);
+        /^boolean glint = pass == Pass.GLINT_CUTOUT || pass == Pass.GLINT_TRANSLUCENT;
+        boolean specialGlint = pass == Pass.SPECIAL_GLINT_CUTOUT || pass == Pass.SPECIAL_GLINT_TRANSLUCENT;
+        if (glint) pipeline = translucent ? RenderPipelines.ITEM_TRANSLUCENT_GLINT : RenderPipelines.ITEM_CUTOUT_GLINT;
+        if (specialGlint) pipeline = translucent ? RenderPipelines.ITEM_TRANSLUCENT_GLINT_SPECIAL : RenderPipelines.ITEM_CUTOUT_GLINT_SPECIAL;
         ^///?}
         var setup = RenderSetup.builder(pipeline).withTexture("Sampler0", key.texture(),
                 () -> RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST, false))
@@ -108,11 +143,11 @@ public final class DirectRenderTypes {
         if (translucent) setup.setOutputTarget(OutputTarget.ITEM_ENTITY_TARGET);
         //?}
         //? if >=26.3 {
-        /^if (key.kind() >= 5) setup.withTexture("GlintSampler", ItemFeatureRenderer.ENCHANTED_GLINT_ITEM)
+        /^if (glint || specialGlint) setup.withTexture("GlintSampler", ItemFeatureRenderer.ENCHANTED_GLINT_ITEM)
                 .setTextureTransform(TextureTransform.GLINT_TEXTURING);
         if (translucent) setup.setOitPipelines(!item ? RenderPipelines.OIT_TRANSLUCENT_BLOCK
-                : key.kind() == 6 ? RenderPipelines.OIT_ITEM_GLINT
-                : key.kind() == 8 ? RenderPipelines.OIT_ITEM_GLINT_SPECIAL : RenderPipelines.OIT_ITEM);
+                : glint ? RenderPipelines.OIT_ITEM_GLINT
+                : specialGlint ? RenderPipelines.OIT_ITEM_GLINT_SPECIAL : RenderPipelines.OIT_ITEM);
         ^///?}
         return RenderType.create(name, setup.createRenderSetup());
         *///?} else {
@@ -130,13 +165,13 @@ public final class DirectRenderTypes {
         if (translucent) setup.setOutputState(RenderStateShard.ITEM_ENTITY_TARGET);
         //? if >=1.21.5 {
         var pipeline = item ? (translucent ? RenderPipelines.ITEM_ENTITY_TRANSLUCENT_CULL : RenderPipelines.ENTITY_CUTOUT)
-                : key.kind() == 0 ? RenderPipelines.SOLID
+                : pass == Pass.SOLID ? RenderPipelines.SOLID
                 : translucent ? RenderPipelines.TRANSLUCENT_MOVING_BLOCK : RenderPipelines.CUTOUT;
         return RenderType.create(name, 1536, false, translucent, pipeline, setup.createCompositeState(item));
         //?} else {
         /*setup.setShaderState(item
                 ? (translucent ? RenderStateShard.RENDERTYPE_ITEM_ENTITY_TRANSLUCENT_CULL_SHADER : RenderStateShard.RENDERTYPE_ENTITY_CUTOUT_SHADER)
-                : key.kind() == 0 ? RenderStateShard.RENDERTYPE_SOLID_SHADER
+                : pass == Pass.SOLID ? RenderStateShard.RENDERTYPE_SOLID_SHADER
                 : translucent ? RenderStateShard.RENDERTYPE_TRANSLUCENT_MOVING_BLOCK_SHADER : RenderStateShard.RENDERTYPE_CUTOUT_SHADER)
                 .setTransparencyState(translucent ? RenderStateShard.TRANSLUCENT_TRANSPARENCY : RenderStateShard.NO_TRANSPARENCY);
         return RenderType.create(name, item ? DefaultVertexFormat.NEW_ENTITY : DefaultVertexFormat.BLOCK,

@@ -44,15 +44,13 @@ public record MusavaccaTemplateTreeConfiguration(List<TemplateBlock> blocks)
     public record TemplateBlockState(ResourceLocation Name, Map<String, String> Properties) {
     //?}
         public static final Codec<TemplateBlockState> CODEC =
-                //? if >=1.21.11 {
-                /*RecordCodecBuilder.create(instance ->
-                        instance.group(
-                                        Identifier.CODEC.fieldOf("Name").forGetter(TemplateBlockState::Name),
-                *///?} else {
                 RecordCodecBuilder.create(instance ->
                         instance.group(
+                                        //? if >=1.21.11 {
+                                        /*Identifier.CODEC.fieldOf("Name").forGetter(TemplateBlockState::Name),
+                                        *///?} else {
                                         ResourceLocation.CODEC.fieldOf("Name").forGetter(TemplateBlockState::Name),
-                //?}
+                                        //?}
                                         Codec.unboundedMap(Codec.STRING, Codec.STRING)
                                                 .optionalFieldOf("Properties", Map.of())
                                                 .forGetter(TemplateBlockState::Properties))

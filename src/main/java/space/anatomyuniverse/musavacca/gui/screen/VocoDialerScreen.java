@@ -8,11 +8,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import space.anatomyuniverse.musavacca.gui.menu.VocoDialerMenu;
 import space.anatomyuniverse.musavacca.gui.menu.payloads.VocoDialerActionPayload;
-//? if >=1.21.6 {
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
-//?} else {
-/*import net.neoforged.neoforge.network.PacketDistributor;
- *///?}
 //? if >=26.1 {
 /*import net.minecraft.client.gui.GuiGraphicsExtractor;
  *///?} else {
@@ -96,13 +91,8 @@ public class VocoDialerScreen extends AbstractContainerScreen<VocoDialerMenu> {
         if (!VocoDialerMenu.isKnownButton(buttonId)) return;
         if (this.minecraft == null || this.minecraft.player == null || this.minecraft.gameMode == null) return;
         if (!this.menu.clickMenuButton(this.minecraft.player, buttonId)) return;
-        VocoDialerActionPayload payload = new VocoDialerActionPayload(
-                this.menu.containerId, buttonId, this.menu.getRequestSequence(), this.menu.getChoiceToken());
-        //? if >=1.21.6 {
-        ClientPacketDistributor.sendToServer(payload);
-        //?} else {
-        /*PacketDistributor.sendToServer(payload);
-         *///?}
+        this.minecraft.player.connection.send(new VocoDialerActionPayload(
+                this.menu.containerId, buttonId, this.menu.getRequestSequence(), this.menu.getChoiceToken()));
     }
 
     @Override

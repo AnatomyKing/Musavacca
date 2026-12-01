@@ -34,6 +34,10 @@ public final class VocoCameraServerSessions {
         SESSIONS.put(player, session);
     }
 
+    public static void end(ServerPlayer player) {
+        SESSIONS.remove(player);
+    }
+
     public static Session consume(ServerPlayer player, BlockPos pos, int receptorId) {
         Session session = SESSIONS.remove(player);
         if (session == null) return null;

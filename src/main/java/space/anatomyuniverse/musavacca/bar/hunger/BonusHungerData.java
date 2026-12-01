@@ -36,7 +36,7 @@ public final class BonusHungerData implements ValueIOSerializable {
     private boolean forceBonusEating = false;
     private boolean hasPendingFinishedFood = false;
     private int pendingFoodNutrition = 0;
-    private float pendingFoodSaturationModifier = 0.0F;
+    private float pendingFoodSaturation = 0.0F;
     private boolean pendingForceBonusFood = false;
     private boolean pendingCanAlwaysEat = false;
     private int lastSyncedFood = Integer.MIN_VALUE;
@@ -186,8 +186,8 @@ public final class BonusHungerData implements ValueIOSerializable {
         return this.pendingFoodNutrition;
     }
 
-    public float getPendingFoodSaturationModifier() {
-        return this.pendingFoodSaturationModifier;
+    public float getPendingFoodSaturation() {
+        return this.pendingFoodSaturation;
     }
 
     public boolean isPendingForceBonusFood() {
@@ -198,11 +198,11 @@ public final class BonusHungerData implements ValueIOSerializable {
         return this.pendingCanAlwaysEat;
     }
 
-    public void queueFinishedFood(int nutrition, float saturationModifier, boolean forceBonusFood, boolean canAlwaysEat) {
+    public void queueFinishedFood(int nutrition, float saturation, boolean forceBonusFood, boolean canAlwaysEat) {
         if (nutrition <= 0) return;
         this.hasPendingFinishedFood = true;
         this.pendingFoodNutrition = nutrition;
-        this.pendingFoodSaturationModifier = saturationModifier;
+        this.pendingFoodSaturation = saturation;
         this.pendingForceBonusFood = forceBonusFood;
         this.pendingCanAlwaysEat = canAlwaysEat;
     }
@@ -210,7 +210,7 @@ public final class BonusHungerData implements ValueIOSerializable {
     public void clearPendingFinishedFood() {
         this.hasPendingFinishedFood = false;
         this.pendingFoodNutrition = 0;
-        this.pendingFoodSaturationModifier = 0.0F;
+        this.pendingFoodSaturation = 0.0F;
         this.pendingForceBonusFood = false;
         this.pendingCanAlwaysEat = false;
     }
@@ -245,10 +245,10 @@ public final class BonusHungerData implements ValueIOSerializable {
         this.baseSnapshotReady = true;
     }
 
-    public void eat(int nutrition, float saturationModifier) {
+    public void eat(int nutrition, float saturation) {
         if (nutrition <= 0) return;
         this.food = Mth.clamp(this.food + nutrition, 0, this.capacity);
-        this.saturation = Mth.clamp(this.saturation + (float) nutrition * saturationModifier * 2.0F, 0.0F, this.food);
+        this.saturation = Mth.clamp(this.saturation + saturation, 0.0F, this.food);
         clampToValidState();
     }
 

@@ -1,10 +1,5 @@
 package space.anatomyuniverse.musavacca.effect.playerstatus;
 
-//? if >=1.21.6 {
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
-//?} else {
-/*import net.neoforged.neoforge.network.PacketDistributor;
-*///?}
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -346,7 +341,7 @@ public final class PlayerStatusClient {
         if (!hasActiveControls(event.getScreen())) return;
         event.setCanceled(true);
         if (button != buttonAt(event.getMouseX(), event.getMouseY())) return;
-        send(button.payload());
+        Minecraft.getInstance().player.connection.send(button.payload());
     }
 
     private static boolean supportsControls(Screen screen) {
@@ -373,14 +368,6 @@ public final class PlayerStatusClient {
 
     private static int buttonX(StatusButton button) {
         return buttonsLeftX + button.xOffset;
-    }
-
-    private static void send(PlayerStatusActionPayload payload) {
-        //? if >=1.21.6 {
-        ClientPacketDistributor.sendToServer(payload);
-        //?} else {
-        /*PacketDistributor.sendToServer(payload);
-        *///?}
     }
 
     //? if >=1.21.11 {

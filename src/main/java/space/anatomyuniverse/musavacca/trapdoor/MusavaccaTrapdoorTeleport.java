@@ -48,7 +48,8 @@ public final class MusavaccaTrapdoorTeleport {
         ResolvedTrapdoor target = resolveLinkedTrapdoor(source).orElse(null);
         if (target == null) return null;
         MusavaccaTrapdoorTeleportTransform.Result transform = MusavaccaTrapdoorTeleportTransform.calculate(entity, source, target);
-        if (!TeleportEconomy.tryCharge(entity, EconomyConfig.musavaccaTrapdoorTeleportCost())) return null;
+        int cost = EconomyConfig.musavaccaTrapdoorTeleportCost();
+        if (!TeleportEconomy.canAfford(entity, cost)) return null;
         HexTeleportPreloader.prepare(entity, target.level(), transform.position());
         BlockPos targetTicketPos = BlockPos.containing(transform.position());
         var postTeleport =
@@ -58,23 +59,25 @@ public final class MusavaccaTrapdoorTeleport {
                 /*DimensionTransition
                 *///?}
                         .PLAY_PORTAL_SOUND.then(teleportedEntity -> {
+                    if (teleportedEntity == entity) TeleportEconomy.tryCharge(teleportedEntity, cost);
                     teleportedEntity.setPortalCooldown();
                     teleportedEntity.setDeltaMovement(transform.deltaMovement());
                     teleportedEntity.placePortalTicket(targetTicketPos);
                 });
         //? if >=1.21.2 {
         return new TeleportTransition(
+        //?} else {
+        /*return new DimensionTransition(
+        *///?}
                 target.level(),
                 transform.position(),
                 transform.deltaMovement(),
                 transform.yRot(),
                 transform.xRot(),
+                //? if >=1.21.2 {
                 Set.of(),
+                //?}
                 postTeleport);
-        //?} else {
-        /*return new DimensionTransition(
-                target.level(), transform.position(), transform.deltaMovement(), transform.yRot(), transform.xRot(), postTeleport);
-        *///?}
     }
 
     private static Optional<ResolvedTrapdoor> resolveSourceTrapdoor(ServerLevel level, BlockPos entryPos) {

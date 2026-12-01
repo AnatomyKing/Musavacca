@@ -78,7 +78,6 @@ public class VocoTableBlockEntity extends BlockEntity implements MultiHexSource 
         this.setChanged();
     }
 
-    private static final String TAG_BASUKE_VISIBLE = "basuke_visible";
     private static final String TAG_BASUKE_UUID = "basuke_uuid";
     private static final String TAG_DISPLAYED_ITEM_COUNT = "displayed_item_count";
     private static final String[] TAG_YAW_DEGREES = {"yaw_north_east", "yaw_north_west", "yaw_south_east", "yaw_south_west"};
@@ -109,7 +108,6 @@ public class VocoTableBlockEntity extends BlockEntity implements MultiHexSource 
     private final double[] targetZ = new double[ReceptorPosition.COUNT];
     private final VocoTableCandle[] candleSlots = new VocoTableCandle[ReceptorPosition.COUNT];
     private final VocoTableVoxelShapes.Cache shapeCache = new VocoTableVoxelShapes.Cache();
-    private boolean basukeVisible = false;
     @Nullable private UUID basukeUuid = null;
 
     public VocoTableBlockEntity(BlockPos pos, BlockState state) {
@@ -322,29 +320,31 @@ public class VocoTableBlockEntity extends BlockEntity implements MultiHexSource 
         markCandleChanged();
     }
 
-    public void activateBasukeFromRotaryDialers(ServerLevel level) {
-        this.basukeVisible = true;
-        if (!this.ensureBasukeExists(level)) {
-            this.basukeVisible = false;
-            this.forceRotaryDialers(level, false);
-        }
-        this.markChangedAndSync();
+    public boolean activateBasukeFromRotaryDialers(ServerLevel level) {
+        if (this.getBasuke(level) != null) return true;
+        //? if >=1.21.2 {
+        Basuke basuke = ModEntities.BASUKE.get().create(level, EntitySpawnReason.TRIGGERED);
+        //?} else {
+        /*Basuke basuke = ModEntities.BASUKE.get().create(level);
+        *///?}
+        if (basuke == null) return false;
+        BlockPos pos = this.getBlockPos();
+        float yaw = level.getRandom().nextFloat() * 360.0F;
+        //? if >=1.21.5 {
+        basuke.snapTo(pos.getX() + 0.5D, pos.getY() + 1.42D, pos.getZ() + 0.5D, yaw, 0.0F);
+        //?} else {
+        /*basuke.moveTo(pos.getX() + 0.5D, pos.getY() + 1.42D, pos.getZ() + 0.5D, yaw, 0.0F);
+        *///?}
+        basuke.bindToVocoTable(pos);
+        if (!level.addFreshEntity(basuke)) return false;
+        this.basukeUuid = basuke.getUUID();
+        this.setChanged();
+        return true;
     }
 
     public void deactivateBasukeFromRotaryDialers(ServerLevel level) {
-        this.basukeVisible = false;
         this.removeBasuke(level);
         this.markChangedAndSync();
-    }
-
-    private void forceRotaryDialers(ServerLevel level, boolean active) {
-        BlockState state = level.getBlockState(this.getBlockPos());
-        if (!(state.getBlock() instanceof VocoTableBlock)
-                || !state.hasProperty(VocoTableBlock.ROTARY_DIALERS)
-                || state.getValue(VocoTableBlock.ROTARY_DIALERS) == active) {
-            return;
-        }
-        level.setBlock(this.getBlockPos(), state.setValue(VocoTableBlock.ROTARY_DIALERS, active), VocoReceptorLogic.UPDATE_FLAGS);
     }
 
     private void resyncEndpoint(ReceptorPosition receptor) {
@@ -388,44 +388,12 @@ public class VocoTableBlockEntity extends BlockEntity implements MultiHexSource 
         }
     }
 
-    private boolean ensureBasukeExists(ServerLevel level) {
-        Basuke basuke = this.getBasuke(level);
-        if (basuke == null) return this.spawnBasuke(level);
-        if (!basuke.isBoundToTable(this.getBlockPos())) {
-            basuke.bindToVocoTable(this.getBlockPos());
-        }
-        return true;
-    }
-
     @Nullable
     private Basuke getBasuke(ServerLevel level) {
         if (this.basukeUuid == null) return null;
         Entity entity = level.getEntity(this.basukeUuid);
-        if (entity instanceof Basuke basuke && basuke.isAlive()) return basuke;
+        if (entity instanceof Basuke basuke && basuke.isAlive() && basuke.isBoundToTable(this.getBlockPos())) return basuke;
         return null;
-    }
-
-    private boolean spawnBasuke(ServerLevel level) {
-        //? if >=1.21.2 {
-        Basuke basuke = ModEntities.BASUKE.get().create(level, EntitySpawnReason.TRIGGERED);
-        //?} else {
-        /*Basuke basuke = ModEntities.BASUKE.get().create(level);
-        *///?}
-        if (basuke == null) {
-            this.basukeUuid = null;
-            return false;
-        }
-        BlockPos pos = this.getBlockPos();
-        float yaw = level.getRandom().nextFloat() * 360.0F;
-        //? if >=1.21.5 {
-        basuke.snapTo(pos.getX() + 0.5D, pos.getY() + 1.42D, pos.getZ() + 0.5D, yaw, 0.0F);
-        //?} else {
-        /*basuke.moveTo(pos.getX() + 0.5D, pos.getY() + 1.42D, pos.getZ() + 0.5D, yaw, 0.0F);
-        *///?}
-        basuke.bindToVocoTable(pos);
-        level.addFreshEntity(basuke);
-        this.basukeUuid = basuke.getUUID();
-        return true;
     }
 
     private void removeBasuke(ServerLevel level) {
@@ -533,11 +501,9 @@ public class VocoTableBlockEntity extends BlockEntity implements MultiHexSource 
         *///?}
         this.normalizeDisplayedItem(loadedDisplayedItemCount);
         //? if >=1.21.5 {
-        this.basukeVisible = input.getBooleanOr(TAG_BASUKE_VISIBLE, false);
         this.basukeUuid = readUuid(input.getStringOr(TAG_BASUKE_UUID, ""));
         //?} else {
-        /*this.basukeVisible = (input.contains(TAG_BASUKE_VISIBLE, Tag.TAG_ANY_NUMERIC) ? input.getBoolean(TAG_BASUKE_VISIBLE) : false);
-        this.basukeUuid = readUuid((input.contains(TAG_BASUKE_UUID, Tag.TAG_STRING) ? input.getString(TAG_BASUKE_UUID) : ""));
+        /*this.basukeUuid = readUuid((input.contains(TAG_BASUKE_UUID, Tag.TAG_STRING) ? input.getString(TAG_BASUKE_UUID) : ""));
         *///?}
         for (ReceptorPosition receptor : ReceptorPosition.values()) {
             int index = receptor.id();
@@ -612,7 +578,6 @@ public class VocoTableBlockEntity extends BlockEntity implements MultiHexSource 
         if (this.hasDisplayedItem()) {
             output.putInt(TAG_DISPLAYED_ITEM_COUNT, this.displayedItemCount);
         }
-        output.putBoolean(TAG_BASUKE_VISIBLE, this.basukeVisible);
         if (this.basukeUuid != null) {
             output.putString(TAG_BASUKE_UUID, this.basukeUuid.toString());
         }
@@ -648,8 +613,16 @@ public class VocoTableBlockEntity extends BlockEntity implements MultiHexSource 
     /*protected void applyImplicitComponents(DataComponentInput input) {
     *///?}
         super.applyImplicitComponents(input);
-        input.getOrDefault(DataComponents.CONTAINER, ItemContainerContents.EMPTY).copyInto(this.items);
-        this.normalizeDisplayedItem(this.items.get(0).getCount());
+        var contents = input.get(DataComponents.CONTAINER);
+        if (contents == null) return;
+        ItemStack previous = this.getDisplayedItem();
+        contents.copyInto(this.items);
+        ItemStack displayed = this.getDisplayedItem();
+        int count = displayed.getCount();
+        if (count == 1 && ItemStack.isSameItemSameComponents(previous, displayed)) {
+            count = this.displayedItemCount;
+        }
+        this.normalizeDisplayedItem(count);
     }
 
     @Override

@@ -4,7 +4,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
 import net.minecraft.world.item.crafting.StonecutterRecipe;
 import net.minecraft.world.level.block.state.BlockState;
@@ -81,11 +81,13 @@ public final class VocoTableCraftingRecipes {
     private static ItemStack shapeResult(ServerLevel level, ItemStack source, ItemStack sample) {
         SingleRecipeInput input = new SingleRecipeInput(source.copyWithCount(1));
         //? if >=1.21.2 {
-        for (RecipeHolder<?> holder : level.recipeAccess().getRecipes()) {
+        var recipes = level.recipeAccess().recipeMap().byType(RecipeType.STONECUTTING);
         //?} else {
-        /*for (RecipeHolder<?> holder : level.getRecipeManager().getRecipes()) {
+        /*var recipes = level.getRecipeManager().getAllRecipesFor(RecipeType.STONECUTTING);
         *///?}
-            if (!(holder.value() instanceof StonecutterRecipe stonecutting) || !stonecutting.matches(input, level)) continue;
+        for (var holder : recipes) {
+            StonecutterRecipe stonecutting = holder.value();
+            if (!stonecutting.matches(input, level)) continue;
             //? if >=26.1 {
             /*ItemStack result = stonecutting.assemble(input);
             *///?} else {

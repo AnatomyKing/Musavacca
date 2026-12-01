@@ -9,33 +9,35 @@ import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
+//? if >=1.21.2 {
 import net.minecraft.resources.ResourceKey;
+//?}
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+//? if >=1.21.5 {
+import net.minecraft.world.entity.EquipmentSlot;
+//?} else {
+/*import net.minecraft.world.level.Level;
+*///?}
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 import space.anatomyuniverse.musavacca.MusaCore;
 import space.anatomyuniverse.musavacca.entity.projectile.PotassiumProjectile;
 import space.anatomyuniverse.musavacca.item.ModItems;
-//? if >=1.21.11 {
-/*import net.minecraft.resources.Identifier;
-*///?} else {
-import net.minecraft.resources.ResourceLocation;
-//?}
 
-public final class PotassiumThrow {
+public final class PotassiumThrow extends Item {
     public static final int COOLDOWN = 80;
     public static final int RECOVERY_TIME = 300;
     private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(Registries.ENTITY_TYPE, MusaCore.MOD_ID);
@@ -44,7 +46,7 @@ public final class PotassiumThrow {
     public static final DeferredHolder<EntityType<?>, EntityType<PotassiumProjectile>> PROJECTILE =
             ENTITIES.register(
                     "potassium_sword_projectile",
-                    () ->
+                    registryName ->
                             EntityType.Builder.<PotassiumProjectile>of(PotassiumProjectile::new, MobCategory.MISC)
                                     .sized(0.5F, 0.5F)
                                     .clientTrackingRange(8)
@@ -52,18 +54,10 @@ public final class PotassiumThrow {
                                     .fireImmune()
                                     .noSave()
                                     .noSummon()
-                                    //? if >=1.21.11 {
-                                    /*.build(
-                                            ResourceKey.create(
-                                                    Registries.ENTITY_TYPE,
-                                                    Identifier.fromNamespaceAndPath(MusaCore.MOD_ID, "potassium_sword_projectile"))));
-                                    *///?} else if >=1.21.2 {
-                                    .build(
-                                            ResourceKey.create(
-                                                    Registries.ENTITY_TYPE,
-                                                    ResourceLocation.fromNamespaceAndPath(MusaCore.MOD_ID, "potassium_sword_projectile"))));
+                                    //? if >=1.21.2 {
+                                    .build(ResourceKey.create(Registries.ENTITY_TYPE, registryName)));
                                     //?} else {
-                                    /*.build(MusaCore.MOD_ID + ":potassium_sword_projectile"));
+                                    /*.build(registryName.toString()));
                                     *///?}
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<StoredTool>> STORED_TOOL =
             COMPONENTS.register(
@@ -74,10 +68,13 @@ public final class PotassiumThrow {
                                     .networkSynchronized(StoredTool.STREAM_CODEC)
                                     .build());
 
+    public PotassiumThrow(Properties properties) {
+        super(properties.stacksTo(1));
+    }
+
     public static void register(IEventBus bus) {
         ENTITIES.register(bus);
         COMPONENTS.register(bus);
-        NeoForge.EVENT_BUS.addListener(PotassiumThrow::onPlayerTick);
         PotassiumCombat.register();
     }
 
@@ -128,12 +125,26 @@ public final class PotassiumThrow {
         *///?}
     }
 
-    private static void onPlayerTick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+    @Override
+    public boolean onDroppedByPlayer(ItemStack stack, Player player) {
+        return false;
+    }
+
+    @Override
+    //? if >=1.21.5 {
+    public void inventoryTick(ItemStack stack, ServerLevel level, Entity entity, EquipmentSlot equipmentSlot) {
+    //?} else {
+    /*public void inventoryTick(ItemStack stack, Level level, Entity entity, int slotId, boolean selected) {
+    *///?}
+        if (!(entity instanceof ServerPlayer player)) return;
+        StoredTool stored = stack.get(STORED_TOOL.get());
+        if (stored == null || level.getGameTime() < stored.deadline()) return;
         Inventory inventory = player.getInventory();
         for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
-            StoredTool stored = inventory.getItem(slot).get(STORED_TOOL.get());
-            if (stored != null && player.level().getGameTime() >= stored.deadline()) restore(player, slot, stored.deadline());
+            if (inventory.getItem(slot) == stack) {
+                restore(player, slot, stored.deadline());
+                return;
+            }
         }
     }
 
@@ -148,6 +159,4 @@ public final class PotassiumThrow {
                 StreamCodec.composite(
                         ItemStack.OPTIONAL_STREAM_CODEC, StoredTool::tool, ByteBufCodecs.VAR_LONG, StoredTool::deadline, StoredTool::new);
     }
-
-    private PotassiumThrow() {}
 }

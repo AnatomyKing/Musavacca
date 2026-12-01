@@ -1,7 +1,9 @@
 package space.anatomyuniverse.musavacca.data.worldgen;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.mojang.serialization.JsonOps;
 import net.minecraft.data.CachedOutput;
 import net.minecraft.data.DataProvider;
 import net.minecraft.data.PackOutput;
@@ -9,6 +11,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.util.GsonHelper;
 import space.anatomyuniverse.musavacca.MusaCore;
 import space.anatomyuniverse.musavacca.worldgen.ModFeatures;
 
@@ -18,16 +22,10 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-//? if >=1.21.11 {
-/*import net.minecraft.resources.Identifier;
-*///?} else if <1.21.5 {
+//? if <1.21.5 {
 /*import net.minecraft.nbt.Tag;
 *///?}
-//? if <1.21.11 {
-import net.minecraft.resources.ResourceLocation;
-//?}
 
 public final class MusavaccaTreeFeatureProvider implements DataProvider {
     private static final String INPUT_FILE_NAME = "musavaccatree.nbt";
@@ -129,11 +127,11 @@ public final class MusavaccaTreeFeatureProvider implements DataProvider {
         int anchorX = sizeX / 2;
         int anchorZ = sizeZ / 2;
         JsonObject configuredFeature = new JsonObject();
-        //? if >=1.21.11 {
-        /*configuredFeature.addProperty("type", Identifier.fromNamespaceAndPath(MusaCore.MOD_ID, "musavacca_template_tree").toString());
-        *///?} else {
-        configuredFeature.addProperty("type", ResourceLocation.fromNamespaceAndPath(MusaCore.MOD_ID, "musavacca_template_tree").toString());
-        //?}
+        configuredFeature.addProperty("type", MusaCore.MOD_ID + ":musavacca_template_tree");
+        List<JsonObject> states = new ArrayList<>(palette.size());
+        for (int i = 0; i < palette.size(); i++) {
+            states.add(blockStateToJson(NbtOps.INSTANCE.convertTo(JsonOps.INSTANCE, palette.get(i))));
+        }
         List<JsonObject> outputBlockList = new ArrayList<>();
         for (int i = 0; i < blocks.size(); i++) {
             CompoundTag blockTag = getRequiredCompound(blocks, i, "blocks[" + i + "]");
@@ -150,9 +148,8 @@ public final class MusavaccaTreeFeatureProvider implements DataProvider {
                                 + i
                                 + "].");
             }
-            CompoundTag stateTag = getRequiredCompound(palette, stateIndex, "palette[" + stateIndex + "]");
-            String blockName = getRequiredString(stateTag, "Name", "palette[" + stateIndex + "].Name");
-            if ("minecraft:air".equals(blockName)) continue;
+            JsonObject state = states.get(stateIndex);
+            if ("minecraft:air".equals(state.get("Name").getAsString())) continue;
             int x = getRequiredInt(pos, 0, "blocks[" + i + "].pos[0]") - anchorX;
             int y = getRequiredInt(pos, 1, "blocks[" + i + "].pos[1]");
             int z = getRequiredInt(pos, 2, "blocks[" + i + "].pos[2]") - anchorZ;
@@ -162,7 +159,7 @@ public final class MusavaccaTreeFeatureProvider implements DataProvider {
             offset.add(y);
             offset.add(z);
             outputBlock.add("offset", offset);
-            outputBlock.add("state", blockStateToJson(stateTag));
+            outputBlock.add("state", state);
             outputBlockList.add(outputBlock);
         }
         outputBlockList.sort(Comparator
@@ -179,19 +176,25 @@ public final class MusavaccaTreeFeatureProvider implements DataProvider {
         return configuredFeature;
     }
 
-    private static JsonObject blockStateToJson(CompoundTag stateTag) throws IOException {
-        JsonObject json = new JsonObject();
-        String blockName = getRequiredString(stateTag, "Name", "palette entry Name");
-        json.addProperty("Name", blockName);
-        CompoundTag propertiesTag = getOptionalCompound(stateTag, "Properties");
-        if (propertiesTag != null) {
-            JsonObject properties = new JsonObject();
-            tagKeys(propertiesTag).stream()
-                    .sorted()
-                    .forEach(key -> properties.addProperty(key, getRequiredPropertyString(propertiesTag, key)));
-            json.add("Properties", properties);
+    private static JsonObject blockStateToJson(JsonElement entry) {
+        if (entry.isJsonObject() && entry.getAsJsonObject().size() == 1 && entry.getAsJsonObject().has("")) {
+            entry = entry.getAsJsonObject().get("");
         }
-        return json;
+        JsonObject state = new JsonObject();
+        if (!entry.isJsonObject()) {
+            state.addProperty("Name", GsonHelper.convertToString(entry, "block ID"));
+            return state;
+        }
+        JsonObject fields = entry.getAsJsonObject();
+        state.addProperty("Name", GsonHelper.getAsString(fields, fields.has("id") ? "id" : "Name"));
+        String key = fields.has("properties") ? "properties" : "Properties";
+        if (fields.has(key)) {
+            JsonObject properties = new JsonObject();
+            GsonHelper.getAsJsonObject(fields, key).entrySet().forEach(property ->
+                    properties.addProperty(property.getKey(), GsonHelper.convertToString(property.getValue(), property.getKey())));
+            state.add("Properties", properties);
+        }
+        return state;
     }
 
     private static ListTag getRequiredList(CompoundTag tag, String key) throws IOException {
@@ -231,42 +234,6 @@ public final class MusavaccaTreeFeatureProvider implements DataProvider {
             throw new IOException("Invalid structure NBT: missing compound tag at " + path + ".");
         }
         return list.getCompound(index);
-        *///?}
-    }
-
-    private static String getRequiredString(CompoundTag tag, String key, String path) throws IOException {
-        //? if >=1.21.5 {
-        return tag.getString(key).orElseThrow(() -> new IOException("Invalid structure NBT: missing string tag at " + path + "."));
-        //?} else {
-        /*if (!tag.contains(key, Tag.TAG_STRING)) throw new IOException("Invalid structure NBT: missing string tag at " + path + ".");
-        return tag.getString(key);
-        *///?}
-    }
-
-    private static CompoundTag getOptionalCompound(CompoundTag tag, String key) {
-        //? if >=1.21.5 {
-        return tag.getCompound(key).orElse(null);
-        //?} else {
-        /*return tag.contains(key, Tag.TAG_COMPOUND) ? tag.getCompound(key) : null;
-        *///?}
-    }
-
-    private static String getRequiredPropertyString(CompoundTag tag, String key) {
-        //? if >=1.21.5 {
-        return tag.getString(key)
-                .orElseThrow(() -> new IllegalStateException("Expected string property value for property '" + key + "'."));
-        //?} else {
-        /*if (!tag.contains(key, Tag.TAG_STRING))
-            throw new IllegalStateException("Expected string property value for property '" + key + "'.");
-        return tag.getString(key);
-        *///?}
-    }
-
-    private static Set<String> tagKeys(CompoundTag tag) {
-        //? if >=1.21.5 {
-        return tag.keySet();
-        //?} else {
-        /*return tag.getAllKeys();
         *///?}
     }
 }

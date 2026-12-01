@@ -72,6 +72,9 @@ public final class ModDataGenerators {
         if (event.includeClient()) {
             event.getGenerator().addProvider(true, new ModLanguageProvider(output, "en_us"));
             event.getGenerator().addProvider(true, new Newgen.Provider(output, efh));
+            //? if >=1.21.2 {
+            event.getGenerator().addProvider(true, new ArmorItems.Provider(output, NewModelSets.armorItems()));
+            //?}
         }
         if (event.includeServer()) {
             //? if >=1.21.2 {
@@ -84,9 +87,6 @@ public final class ModDataGenerators {
             event.getGenerator().addProvider(true, new ModMobEffectTagsProvider(output, event.getLookupProvider(), efh));
             event.getGenerator()
                     .addProvider(true, new ModItemTagsProvider(output, event.getLookupProvider(), blockTagsProvider.contentsGetter()));
-            //? if >=1.21.2 {
-            event.getGenerator().addProvider(true, new ArmorItems.Provider(output, NewModelSets.armorItems()));
-            //?}
             event.getGenerator().addProvider(true, new MusavaccaTreeFeatureProvider(output));
             event.getGenerator().addProvider(true, new ModGlobalLootModifierProvider(output, event.getLookupProvider()));
             event.getGenerator().addProvider(true, new LootTableProvider(output, Set.of(), lootTables, event.getLookupProvider()));

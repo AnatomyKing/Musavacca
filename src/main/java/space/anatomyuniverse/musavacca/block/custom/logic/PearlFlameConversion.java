@@ -62,8 +62,8 @@ public final class PearlFlameConversion {
         if (!PearlIgniter.is(stack) || player.isSpectator() || !player.getAbilities().mayBuild) return interaction.get();
         BlockState before = level.getBlockState(pos);
         if (!canLight(before)) return interaction.get();
-        if (before.is(BlockTags.CAMPFIRES) && before.hasBlockEntity()
-                && !(level.getBlockEntity(pos) instanceof CampfireBlockEntity)) return interaction.get();
+        if (before.hasBlockEntity() && (!before.is(BlockTags.CAMPFIRES)
+                || !(level.getBlockEntity(pos) instanceof CampfireBlockEntity))) return interaction.get();
         int hex = PearlIgniter.getStoredHexOrDefault(stack);
         return PearlFlameParticles.call(level, before, hex, () -> {
             InteractionResult result = interaction.get();
@@ -88,6 +88,7 @@ public final class PearlFlameConversion {
             if (level.getBlockEntity(pos) instanceof CampfireBlockEntity campfire) {
                 source = campfire;
                 campfireData = campfire.saveWithoutMetadata(level.registryAccess());
+                if (!PearlCampfireBlockEntity.canImport(campfire, campfireData, level)) return;
                 campfire.clearContent();
             } else if (state.hasBlockEntity() || level.getBlockEntity(pos) != null) return;
         }

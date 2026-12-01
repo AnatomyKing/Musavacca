@@ -14,7 +14,7 @@ import space.anatomyuniverse.musavacca.gui.menu.FlintAndPearlMenu;
 import net.minecraft.resources.ResourceLocation;
 //?}
 
-public record FlintAndPearlColorPayload(int hexColor) implements CustomPacketPayload {
+public record FlintAndPearlColorPayload(int containerId, int hexColor) implements CustomPacketPayload {
     //? if >=1.21.11 {
     /*public static final Type<FlintAndPearlColorPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(MusaCore.MOD_ID, "flint_and_pearl_color"));
@@ -23,7 +23,8 @@ public record FlintAndPearlColorPayload(int hexColor) implements CustomPacketPay
             new Type<>(ResourceLocation.fromNamespaceAndPath(MusaCore.MOD_ID, "flint_and_pearl_color"));
     //?}
     public static final StreamCodec<ByteBuf, FlintAndPearlColorPayload> STREAM_CODEC =
-            StreamCodec.composite(ByteBufCodecs.VAR_INT, FlintAndPearlColorPayload::hexColor, FlintAndPearlColorPayload::new);
+            StreamCodec.composite(ByteBufCodecs.VAR_INT, FlintAndPearlColorPayload::containerId,
+                    ByteBufCodecs.VAR_INT, FlintAndPearlColorPayload::hexColor, FlintAndPearlColorPayload::new);
 
     @Override
     public Type<? extends CustomPacketPayload> type() {
@@ -31,12 +32,8 @@ public record FlintAndPearlColorPayload(int hexColor) implements CustomPacketPay
     }
 
     public static void handle(FlintAndPearlColorPayload payload, IPayloadContext context) {
-        if (!(context.player() instanceof ServerPlayer player)) {
-            return;
-        }
-        if (!(player.containerMenu instanceof FlintAndPearlMenu menu)) {
-            return;
-        }
+        if (!(context.player() instanceof ServerPlayer player) || !(player.containerMenu instanceof FlintAndPearlMenu menu)
+                || menu.containerId != payload.containerId()) return;
         if (!menu.applyHexColor(player, payload.hexColor())) return;
         player.containerMenu.broadcastChanges();
         player.inventoryMenu.broadcastChanges();

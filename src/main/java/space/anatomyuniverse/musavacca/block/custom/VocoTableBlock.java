@@ -220,12 +220,11 @@ public final class VocoTableBlock extends Block implements EntityBlock {
     }
 
     private static InteractionResult openDialerMenu(Level level, BlockPos pos, Player player) {
-        if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer) {
+        if (player instanceof ServerPlayer serverPlayer && level.getBlockEntity(pos) instanceof VocoTableBlockEntity table) {
             serverPlayer.openMenu(
                     new SimpleMenuProvider(
-                            (containerId, playerInventory, ignoredPlayer) -> new VocoDialerMenu(containerId, playerInventory),
-                            Component.literal("Voco Table Dialer")),
-                    buffer -> buffer.writeBlockPos(pos));
+                            (containerId, playerInventory, ignoredPlayer) -> new VocoDialerMenu(containerId, table),
+                            Component.literal("Voco Table Dialer")));
             VocoReceptorLogic.playUiClick(level, pos);
         }
         return InteractionResult.SUCCESS;

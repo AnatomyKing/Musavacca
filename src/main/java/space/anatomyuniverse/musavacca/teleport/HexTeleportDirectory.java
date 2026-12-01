@@ -5,6 +5,7 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 import space.anatomyuniverse.musavacca.MusaCore;
 import space.anatomyuniverse.musavacca.data.MusaSavedData;
@@ -148,18 +149,27 @@ public final class HexTeleportDirectory extends SavedData {
             return HexTeleportDirectory.ownerKey(this.kind, this.deviceId, this.slotId);
         }
 
+        public boolean isAt(ServerLevel level, BlockPos pos) {
+            //? if >=1.21.11 {
+            /*var dimension = level.dimension().identifier();
+            *///?} else {
+            var dimension = level.dimension().location();
+            //?}
+            return this.ownerPos.equals(pos) && this.dimension.equals(dimension.toString());
+        }
+
         public boolean hasValidOwner() {
-            return this.deviceId != null && (this.kind == Kind.VOCO_CALLER || !this.dimension.isEmpty());
+            return this.deviceId != null && (this.kind == Kind.VOCO_CALLER || this.dimensionId() != null);
         }
 
         //? if >=1.21.11 {
         /*public Identifier dimensionId() {
-            return this.dimension.isEmpty() ? null : Identifier.parse(this.dimension);
+            return this.dimension.isEmpty() ? null : Identifier.tryParse(this.dimension);
         }
 
         *///?} else {
         public ResourceLocation dimensionId() {
-            return this.dimension.isEmpty() ? null : ResourceLocation.parse(this.dimension);
+            return this.dimension.isEmpty() ? null : ResourceLocation.tryParse(this.dimension);
         }
 
         //?}
@@ -179,12 +189,12 @@ public final class HexTeleportDirectory extends SavedData {
 
         //? if >=1.21.11 {
         /*public Identifier dimensionId() {
-            return Identifier.parse(this.dimension);
+            return Identifier.tryParse(this.dimension);
         }
 
         *///?} else {
         public ResourceLocation dimensionId() {
-            return ResourceLocation.parse(this.dimension);
+            return ResourceLocation.tryParse(this.dimension);
         }
 
         //?}

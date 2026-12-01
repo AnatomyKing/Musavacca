@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 import space.anatomyuniverse.musavacca.block.ModBlockTags;
 import space.anatomyuniverse.musavacca.block.ModBlocks;
@@ -128,6 +129,11 @@ public final class PearlPortalFrame {
                 }
             });
             return bestPos[0];
+        }
+
+        public boolean contains(BlockPos pos) {
+            BlockPos farCorner = this.minCorner.relative(this.widthDirection(), this.width - 1).relative(this.heightDirection(), this.height - 1);
+            return BoundingBox.fromCorners(this.minCorner, farCorner).isInside(pos);
         }
 
         public void forEachInteriorBlock(Consumer<BlockPos> consumer) {

@@ -34,7 +34,7 @@ public final class BananaPearlItem extends Item {
         int amount = Math.min(player.isShiftKeyDown() ? stack.getCount() : 1, Integer.MAX_VALUE - BalanceApi.getBalance(player));
         if (amount <= 0) return stack;
         if (!BalanceApi.addBalance(level.getServer(), player.getUUID(), amount)) return stack;
-        stack.shrink(amount - 1);
+        if (!player.getAbilities().instabuild) stack.shrink(amount - 1);
         return super.finishUsingItem(stack, level, entity);
     }
 
@@ -54,7 +54,7 @@ public final class BananaPearlItem extends Item {
                             *///?} else {
                             .setValue(SnowyDirtBlock.SNOWY, level.getBlockState(pos.above()).is(Blocks.SNOW));
                             //?}
-            level.setBlockAndUpdate(pos, caroteneGrass);
+            if (!level.setBlockAndUpdate(pos, caroteneGrass)) return InteractionResult.PASS;
             serverLevel.sendParticles(
                     ParticleTypes.HAPPY_VILLAGER, pos.getX() + 0.5D, pos.getY() + 1.0D, pos.getZ() + 0.5D, 15, 0.35D, 0.20D, 0.35D, 0.0D);
             level.playSound(null, pos, SoundEvents.BONE_MEAL_USE, SoundSource.BLOCKS, 1.0F, 1.0F);

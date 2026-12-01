@@ -9,6 +9,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
+//? if >=1.21.9 {
+/*import net.minecraft.core.Direction;
+*///?}
 //? if <1.21.2 {
 /*import net.minecraft.world.ItemInteractionResult;
 *///?}
@@ -36,6 +39,21 @@ public final class PearlCandleCakeBlock extends PearlFlameBlock {
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         return originalState(state, level, pos).useWithoutItem(level, player, hit);
+    }
+
+    @Override
+    protected boolean hasAnalogOutputSignal(BlockState state) {
+        return true;
+    }
+
+    @Override
+    //? if >=1.21.9 {
+    /*protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction direction) {
+        return originalState(state, level, pos).getAnalogOutputSignal(level, pos, direction);
+    *///?} else {
+    protected int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+        return originalState(state, level, pos).getAnalogOutputSignal(level, pos);
+    //?}
     }
 
     public static int candleLightLevel(BlockState state) {

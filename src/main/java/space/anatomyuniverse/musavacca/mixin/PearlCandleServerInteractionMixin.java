@@ -14,6 +14,7 @@ import space.anatomyuniverse.musavacca.block.custom.logic.PearlFlameConversion;
 
 @Mixin(ServerPlayerGameMode.class)
 public abstract class PearlCandleServerInteractionMixin {
+
     @WrapMethod(method = "useItemOn")
     private InteractionResult musavacca$lightCandle(
             ServerPlayer player,

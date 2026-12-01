@@ -4,26 +4,30 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityAttachment;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.ICancellableEvent;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.event.entity.EntityInvulnerabilityCheckEvent;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.server.ServerStoppingEvent;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import space.anatomyuniverse.musavacca.MusaMessages;
 import space.anatomyuniverse.musavacca.block.custom.logic.VocoReceptorLogic.ReceptorPosition;
+import space.anatomyuniverse.musavacca.gui.voco.VocoCameraServerSessions;
 import space.anatomyuniverse.musavacca.teleport.HexTeleportResolver;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.IdentityHashMap;
-import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -35,30 +39,25 @@ import net.minecraft.world.entity.EntityType;
 //? if >=1.21.6 {
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 //?}
 
 public final class VocoDustRide extends Display.BlockDisplay {
-    private static final Map<ServerPlayer, VocoDustRide> RIDES = new IdentityHashMap<>();
     public static final float TRAIL_EYE_HEIGHT = 0.70F;
     private static final int ARRIVAL_TICKS = 4;
+    private static final long VEHICLE_ID_MASK = 0x766f636f00000000L;
     private final ServerLevel world;
     private final ServerPlayer rider;
-    private final VocoDustRoute.Node source;
     private final ArrayList<VocoDustRoute.Node> path = new ArrayList<>();
     private final Set<VocoDustRoute.Node> visited = new HashSet<>();
     private final VocoDustReturn departure;
-    private final VocoDustInputs controls;
-    private final int startTick;
-    private final Vec3 entry;
-    private final double eyeDrop;
     private VocoDustRoute.Node pending;
     private VocoDustRoute.Node destination;
     private int arrivalTick;
-    private boolean reversing;
-    private boolean onStep;
+    private int nextReturnTick;
+    private boolean boarded;
 
-    private VocoDustRide(
-            ServerLevel level, VocoDustRoute.Node source, VocoDustReturn departure, VocoDustInputs controls, ServerPlayer player) {
+    private VocoDustRide(ServerLevel level, VocoDustRoute.Node source, VocoDustReturn departure, ServerPlayer player) {
         //? if >=26.2 {
         /*super(EntityTypes.BLOCK_DISPLAY, level);
         *///?} else {
@@ -66,14 +65,9 @@ public final class VocoDustRide extends Display.BlockDisplay {
         //?}
         this.world = level;
         this.rider = player;
-        this.source = source;
         this.path.add(source);
         this.visited.add(source);
         this.departure = departure;
-        this.controls = controls;
-        this.startTick = player.tickCount;
-        this.entry = boardingPoint(player, nodePosition(source).add(0, TRAIL_EYE_HEIGHT, 0));
-        this.eyeDrop = player.getEyeHeight() - TRAIL_EYE_HEIGHT;
         CompoundTag settings = new CompoundTag();
         settings.putInt(TAG_POS_ROT_INTERPOLATION_DURATION, 1);
         //? if >=1.21.6 {
@@ -81,28 +75,50 @@ public final class VocoDustRide extends Display.BlockDisplay {
         //?} else {
         /*readAdditionalSaveData(settings);
         *///?}
-        setUUID(cameraId(player));
-        setPos(departure.pos());
+        UUID id = player.getUUID();
+        setUUID(new UUID(id.getMostSignificantBits() ^ VEHICLE_ID_MASK, id.getLeastSignificantBits()));
+        setPos(nodePosition(source).add(player.getDimensions(Pose.STANDING).attachments().get(EntityAttachment.VEHICLE, 0, player.getYRot())));
         setYRot(departure.yaw());
         setXRot(departure.pitch());
     }
 
-    private static Vec3 boardingPoint(ServerPlayer player, Vec3 cap) {
-        Vec3 start = player.getEyePosition();
-        var hit = player.level().clip(new ClipContext(start, cap, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
-        double travel = Math.max(0, start.distanceTo(hit.getLocation()) - 0.10);
-        return player.position().add(cap.subtract(start).normalize().scale(travel));
+    public static void register() {
+        var bus = NeoForge.EVENT_BUS;
+        bus.addListener(VocoDustRide::protectRider);
+        bus.addListener(VocoDustRide::onChangeTarget);
+        bus.addListener(EventPriority.HIGHEST, AttackEntityEvent.class, VocoDustRide::cancelAction);
+        bus.addListener(EventPriority.HIGHEST, PlayerInteractEvent.LeftClickBlock.class, VocoDustRide::cancelAction);
+        bus.addListener(EventPriority.HIGHEST, PlayerInteractEvent.RightClickBlock.class, VocoDustRide::cancelAction);
+        bus.addListener(EventPriority.HIGHEST, PlayerInteractEvent.RightClickItem.class, VocoDustRide::cancelAction);
+        bus.addListener(EventPriority.HIGHEST, PlayerInteractEvent.EntityInteract.class, VocoDustRide::cancelAction);
+        //? if <26.2 {
+        bus.addListener(EventPriority.HIGHEST, PlayerInteractEvent.EntityInteractSpecific.class, VocoDustRide::cancelAction);
+        //?}
+        bus.addListener(VocoDustReturn::onLogin);
+        bus.addListener(VocoDustRide::onLogout);
+    }
+
+    private static void protectRider(EntityInvulnerabilityCheckEvent event) {
+        if (isRiding(event.getEntity()) && !event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) event.setInvulnerable(true);
+    }
+
+    private static void onChangeTarget(LivingChangeTargetEvent event) {
+        if (isRiding(event.getNewAboutToBeSetTarget())) event.setCanceled(true);
+    }
+
+    private static <T extends PlayerEvent & ICancellableEvent> void cancelAction(T event) {
+        if (event.getEntity().getVehicle() instanceof VocoDustRide) event.setCanceled(true);
     }
 
     private Vec3 nodePosition(VocoDustRoute.Node node) {
         BlockPos pos = node.pos();
         if (!node.isReceptor()) return Vec3.atBottomCenterOf(pos);
-        return VocoReceptorLogic.receptorCenter(world, pos, node.receptor()).subtract(0.0D, TRAIL_EYE_HEIGHT, 0.0D);
+        return VocoReceptorLogic.receptorCenter(world, pos, node.receptor()).subtract(0, TRAIL_EYE_HEIGHT, 0);
     }
 
     @Override
-    public boolean broadcastToPlayer(ServerPlayer viewer) {
-        return viewer == rider && super.broadcastToPlayer(viewer);
+    public boolean canUsePortal(boolean allowPassengers) {
+        return false;
     }
 
     @Override
@@ -110,21 +126,26 @@ public final class VocoDustRide extends Display.BlockDisplay {
         return false;
     }
 
-    private static UUID cameraId(Player player) {
-        return UUID.nameUUIDFromBytes(("musavacca:voco_dust_camera/" + player.getStringUUID()).getBytes(StandardCharsets.UTF_8));
+    @Override
+    //? if >=1.21.6 {
+    public boolean saveAsPassenger(ValueOutput output) {
+    //?} else {
+    /*public boolean saveAsPassenger(CompoundTag output) {
+    *///?}
+        return false;
     }
 
-    public static boolean isCamera(Entity entity, Player player) {
-        return entity instanceof BlockDisplay && entity.getUUID().equals(cameraId(player));
-    }
-
-    public static boolean active(ServerPlayer player) {
-        return RIDES.containsKey(player);
+    public static boolean isRiding(Entity rider) {
+        if (!(rider instanceof Player) || !(rider.getVehicle() instanceof BlockDisplay vehicle)) return false;
+        if (rider instanceof ServerPlayer player) return vehicle instanceof VocoDustRide ride && ride.rider == player;
+        UUID vehicleId = vehicle.getUUID();
+        UUID riderId = rider.getUUID();
+        return vehicleId.getMostSignificantBits() == (riderId.getMostSignificantBits() ^ VEHICLE_ID_MASK)
+                && vehicleId.getLeastSignificantBits() == riderId.getLeastSignificantBits();
     }
 
     public static void start(ServerPlayer player, ServerLevel level, BlockPos pos, ReceptorPosition receptor) {
         if (player instanceof FakePlayer
-                || active(player)
                 || player.isSpectator()
                 || player.isPassenger()
                 || player.isSleeping()
@@ -133,62 +154,47 @@ public final class VocoDustRide extends Display.BlockDisplay {
         ReceptorPosition singleton = VocoReceptorLogic.singletonReceptor(level.getBlockState(pos));
         var source = new VocoDustRoute.Node(pos, singleton == null ? receptor : singleton);
         if (VocoDustRoute.neighbors(level, source).isEmpty()) return;
-        var controls = VocoDustInputs.install(player);
-        if (controls == null) return;
         var departure = VocoDustReturn.capture(player, level);
-        var camera = new VocoDustRide(level, source, departure, controls, player);
+        var ride = new VocoDustRide(level, source, departure, player);
         HexTeleportResolver.keepChunkLoaded(level, pos);
-        if (!level.addFreshEntity(camera)) return;
-        RIDES.put(player, camera);
+        if (!level.addFreshEntity(ride)) return;
+        if (!player.startRiding(ride)) {
+            ride.discard();
+            return;
+        }
+        ride.boarded = true;
         departure.save(player);
-        controls.setRiding(true);
-        if (!player.setGameMode(GameType.SPECTATOR) || !player.isSpectator()) {
-            departure.restoreMode(player, true);
-            camera.release();
-            return;
-        }
-        player.closeContainer();
+        VocoCameraServerSessions.end(player);
+        if (player.containerMenu != player.inventoryMenu) player.closeContainer();
         player.stopUsingItem();
-        player.setShiftKeyDown(false);
         player.setPortalCooldown();
-        player.setCamera(camera);
     }
 
-    public static void onPlayerTick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer player)) return;
-        VocoDustRide ride = RIDES.get(player);
-        if (ride != null) ride.advance();
-    }
-
-    private void advance() {
-        if (rider.level() != world || !rider.isAlive() || !rider.isSpectator() || rider.getCamera() != this || isRemoved()) {
-            finish(false);
+    @Override
+    public void tick() {
+        super.tick();
+        if (rider.getVehicle() != this || !rider.isAlive() || rider.level() != world) {
+            endRide();
             return;
         }
-        int age = rider.tickCount - startTick;
-        if (age < 1) return;
-        if (age == 1) {
-            setPos(entry);
+        if (nextReturnTick != 0) {
+            if (tickCount >= nextReturnTick) returnHome();
             return;
         }
-        if (age <= 3) {
-            setPose(Pose.CROUCHING);
-            setPos(entry.add(0, eyeDrop, 0).lerp(nodePosition(source), age == 2 ? 0.5D : 1.0D));
-            return;
-        }
+        int age = tickCount;
         if (destination != null) {
             if (!VocoDustRoute.isLit(world, destination)) destination = null;
             else {
-                if (rider.tickCount - arrivalTick >= ARRIVAL_TICKS) finish(true);
+                if (age - arrivalTick >= ARRIVAL_TICKS) arrive();
                 return;
             }
         }
-        if (pending == null) {
+        boolean nextStep = pending == null;
+        if (nextStep) {
             pending = chooseNext();
-            reversing = pending == null;
-            if (reversing) {
+            if (pending == null) {
                 if (path.size() == 1) {
-                    finish(false);
+                    returnHome();
                     return;
                 }
                 pending = path.get(path.size() - 2);
@@ -197,30 +203,26 @@ public final class VocoDustRide extends Display.BlockDisplay {
         VocoDustRoute.Node current = path.getLast();
         BlockPos from = current.pos();
         BlockPos to = pending.pos();
-        if (!onStep && ((from.getX() >> 4) != (to.getX() >> 4) || (from.getZ() >> 4) != (to.getZ() >> 4))) {
+        if (nextStep && ((from.getX() >> 4) != (to.getX() >> 4) || (from.getZ() >> 4) != (to.getZ() >> 4))) {
             HexTeleportResolver.keepChunkLoaded(world, to);
         }
-        if (!onStep && !current.isReceptor() && !pending.isReceptor() && from.getY() != to.getY()) {
-            setPos(
+        if (nextStep && !current.isReceptor() && !pending.isReceptor() && from.getY() != to.getY()) {
+            setPos(new Vec3(
                     (from.getX() + (double) to.getX() + 1) * 0.5,
                     Math.max(from.getY(), to.getY()) + 0.52 - TRAIL_EYE_HEIGHT,
-                    (from.getZ() + (double) to.getZ() + 1) * 0.5);
-            onStep = true;
+                    (from.getZ() + (double) to.getZ() + 1) * 0.5).add(rider.getVehicleAttachmentPoint(this)));
             return;
         }
-        setPos(nodePosition(pending));
-        if (reversing) path.removeLast();
+        setPos(nodePosition(pending).add(rider.getVehicleAttachmentPoint(this)));
+        if (!visited.add(pending)) path.removeLast();
         else {
             path.add(pending);
-            visited.add(pending);
             if (pending.isReceptor()) {
                 destination = pending;
-                arrivalTick = rider.tickCount;
+                arrivalTick = age;
             }
         }
         pending = null;
-        reversing = false;
-        onStep = false;
     }
 
     private VocoDustRoute.Node chooseNext() {
@@ -242,50 +244,60 @@ public final class VocoDustRide extends Display.BlockDisplay {
         return best;
     }
 
-    public static void cancel(ServerPlayer player) {
-        VocoDustRide ride = RIDES.get(player);
-        if (ride != null) ride.finish(false);
-    }
-
-    private void finish(boolean arrival) {
-        if (rider.isAlive() && rider.level() instanceof ServerLevel current) {
-            if (arrival && current == world && destination != null && VocoDustRoute.isLit(world, destination)) {
-                var target = VocoTeleportLogic.getEndpointTarget(world, destination.pos(), destination.receptor());
-                if (!HexTeleportResolver.teleportToVocoExit(rider, world, target)) {
-                    destination = null;
-                    return;
-                }
-            } else if (current == world || rider.isSpectator()) departure.moveHome(rider, current);
+    @Override
+    public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
+        if (boarded && passenger == rider) {
+            Vec3 landing = departure.landing(rider, world);
+            if (landing != null) return landing;
         }
-        if (!rider.isRemoved() && rider.getCamera() != rider) rider.setCamera(rider);
-        rider.setDeltaMovement(Vec3.ZERO);
-        rider.fallDistance = 0;
-        departure.restoreMode(rider, false);
-        release();
-        if (!rider.isRemoved() && rider.level() instanceof ServerLevel level) level.getChunkSource().move(rider);
+        return super.getDismountLocationForPassenger(passenger);
     }
 
-    private void release() {
-        RIDES.remove(rider, this);
-        controls.setRiding(false);
-        VocoDustReturn.clear(rider);
+    private void arrive() {
+        var target = VocoTeleportLogic.getEndpointTarget(world, destination.pos(), destination.receptor());
+        boarded = false;
+        if (HexTeleportResolver.teleportToVocoExit(rider, world, target)) {
+            rider.setDeltaMovement(Vec3.ZERO);
+            rider.resetFallDistance();
+            endRide();
+        } else if (rider.getVehicle() == this) {
+            boarded = true;
+            destination = null;
+        } else if (!rider.isPassenger() && rider.level() == world && rider.isAlive()) {
+            returnHome();
+        } else endRide();
+    }
+
+    private void returnHome() {
+        boarded = false;
+        if (departure.moveHome(rider, world)) endRide();
+        else if (rider.getVehicle() == this) {
+            boarded = true;
+            if (nextReturnTick == 0) MusaMessages.arrivalBlocked(rider);
+            nextReturnTick = tickCount + 20;
+        } else discardCarrier();
+    }
+
+    private void endRide() {
+        if (!(rider.getVehicle() instanceof VocoDustRide other) || other == this) VocoDustReturn.clear(rider);
+        discardCarrier();
+    }
+
+    private void discardCarrier() {
+        boarded = false;
         discard();
     }
 
-    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) cancel(player);
+    @Override
+    public void onRemovedFromLevel() {
+        super.onRemovedFromLevel();
+        if (!boarded || rider.getVehicle() instanceof VocoDustRide) return;
+        if (!rider.isPassenger() && rider.isAlive() && rider.level() == world
+                && rider.position().distanceToSqr(position()) <= 4.0D && !departure.moveHome(rider, world)) return;
+        VocoDustReturn.clear(rider);
     }
 
-    public static void onClone(PlayerEvent.Clone event) {
-        if (!(event.getOriginal() instanceof ServerPlayer previous) || !(event.getEntity() instanceof ServerPlayer player)) return;
-        VocoDustRide ride = RIDES.get(previous);
-        if (ride == null) return;
-        ride.release();
-        ride.departure.restoreMode(player, false);
-        VocoDustReturn.clear(player);
-    }
-
-    public static void onServerStopping(ServerStoppingEvent event) {
-        for (VocoDustRide ride : List.copyOf(RIDES.values())) ride.finish(false);
+    private static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity().getVehicle() instanceof VocoDustRide ride) ride.discardCarrier();
     }
 }

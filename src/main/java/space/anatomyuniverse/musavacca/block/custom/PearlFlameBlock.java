@@ -136,20 +136,20 @@ public abstract class PearlFlameBlock extends Block implements PearlCopycatBlock
             BlockPos neighborPos,
             BlockState neighbor,
             RandomSource random) {
+    //?} else {
+    /*protected BlockState updateShape(
+            BlockState state, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        var ticks = level;
+    *///?}
         if (direction == Direction.DOWN && !canSurvive(state, level, pos)) return Blocks.AIR.defaultBlockState();
         if (!isLit(state)) ticks.scheduleTick(pos, this, 1);
         if (state.hasProperty(BlockStateProperties.WATERLOGGED) && state.getValue(BlockStateProperties.WATERLOGGED))
             ticks.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
+        //? if >=1.21.2 {
         return super.updateShape(state, level, ticks, pos, direction, neighborPos, neighbor, random);
-    //?} else {
-    /*protected BlockState updateShape(
-            BlockState state, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
-        if (direction == Direction.DOWN && !canSurvive(state, level, pos)) return Blocks.AIR.defaultBlockState();
-        if (!isLit(state)) level.scheduleTick(pos, this, 1);
-        if (state.hasProperty(BlockStateProperties.WATERLOGGED) && state.getValue(BlockStateProperties.WATERLOGGED))
-            level.scheduleTick(pos, Fluids.WATER, Fluids.WATER.getTickDelay(level));
-        return super.updateShape(state, direction, neighbor, level, pos, neighborPos);
-    *///?}
+        //?} else {
+        /*return super.updateShape(state, direction, neighbor, level, pos, neighborPos);
+        *///?}
     }
 
     @Override
@@ -170,10 +170,12 @@ public abstract class PearlFlameBlock extends Block implements PearlCopycatBlock
     @Override
     //? if >=1.21.4 {
     protected ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state, boolean includeData) {
+        return originalState(state, level, pos).getCloneItemStack(level, pos, includeData);
     //?} else {
     /*public ItemStack getCloneItemStack(LevelReader level, BlockPos pos, BlockState state) {
+        BlockState original = originalState(state, level, pos);
+        return original.getBlock().getCloneItemStack(level, pos, original);
     *///?}
-        return new ItemStack(originalState(state, level, pos).getBlock().asItem());
     }
 
     public abstract static class Waterlogged extends PearlFlameBlock implements SimpleWaterloggedBlock {

@@ -23,6 +23,7 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import space.anatomyuniverse.musavacca.bar.ModAttachments;
 import space.anatomyuniverse.musavacca.item.ModItems;
+import space.anatomyuniverse.musavacca.item.custom.potassium.PotassiumItem;
 
 public final class BonusHungerEvents {
     private BonusHungerEvents() {}
@@ -47,7 +48,7 @@ public final class BonusHungerEvents {
         if (!hasBonusHunger(player)) return;
         ItemStack stack = event.getItemStack();
         FoodProperties food = getFoodProperties(stack);
-        if (food == null || player.getFoodData().needsFood() || food.canAlwaysEat()) return;
+        if (food == null || player.getFoodData().needsFood() || food.canAlwaysEat() || !PotassiumItem.allowsBonusEating(stack, player)) return;
         if (player.level().isClientSide()) {
             if (!ClientBonusHungerData.needsFood()) return;
             player.startUsingItem(event.getHand());
@@ -62,7 +63,6 @@ public final class BonusHungerEvents {
         serverPlayer.startUsingItem(event.getHand());
         event.setCancellationResult(InteractionResult.CONSUME);
         event.setCanceled(true);
-        sendSync(serverPlayer, data, true);
     }
 
     @SubscribeEvent
@@ -80,7 +80,7 @@ public final class BonusHungerEvents {
 
     @SubscribeEvent
     public static void onStopUsingItem(LivingEntityUseItemEvent.Stop event) {
-        if (event.getEntity() instanceof Player player) {
+        if (event.getEntity() instanceof ServerPlayer player && player.hasData(ModAttachments.BONUS_HUNGER)) {
             BonusHungerData data = player.getData(ModAttachments.BONUS_HUNGER);
             data.setForceBonusEating(false);
         }
@@ -110,7 +110,7 @@ public final class BonusHungerEvents {
         if (changed) {
             player.setData(ModAttachments.BONUS_HUNGER, data);
         }
-        if (changed || data.shouldSync(active) || player.tickCount % 20 == 0) {
+        if (data.shouldSync(active)) {
             sendSync(player, data, active);
         }
     }
@@ -141,7 +141,7 @@ public final class BonusHungerEvents {
     private static boolean applyPendingFinishedFood(ServerPlayer player, BonusHungerData data) {
         if (!data.hasPendingFinishedFood()) return false;
         int nutrition = data.getPendingFoodNutrition();
-        float saturationModifier = data.getPendingFoodSaturationModifier();
+        float saturation = data.getPendingFoodSaturation();
         boolean forceBonusFood = data.isPendingForceBonusFood();
         boolean canAlwaysEat = data.isPendingCanAlwaysEat();
         data.clearPendingFinishedFood();
@@ -156,7 +156,8 @@ public final class BonusHungerEvents {
         if (nutritionForBonus <= 0) return true;
         if (!data.needsFood() && !data.needsSaturation() && !canAlwaysEat) return true;
         if (!data.needsFood() && !canAlwaysEat && player.getFoodData().needsFood()) return true;
-        data.eat(nutritionForBonus, saturationModifier);
+        float vanillaSaturationGain = Math.max(0.0F, player.getFoodData().getSaturationLevel() - data.getLastBaseSaturation());
+        data.eat(nutritionForBonus, Math.max(0.0F, saturation - vanillaSaturationGain));
         return true;
     }
 

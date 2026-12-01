@@ -2,7 +2,11 @@ package space.anatomyuniverse.musavacca.basuke.summon;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+//? if >=26.2 {
+/*import net.minecraft.world.entity.EntityTypes;
+*///?} else {
 import net.minecraft.world.entity.EntityType;
+//?}
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -37,6 +41,7 @@ public final class BasukeSummon {
         if (!allReceptorsCharged(state) || !allCandleCornersLit(table)) return false;
         List<Basuke> boundBasukes = sealing ? findPresentBoundBasukes(serverLevel, pos) : List.of();
         if (sealing && boundBasukes.isEmpty()) return false;
+        if (!sealing && !table.activateBasukeFromRotaryDialers(serverLevel)) return false;
         completeRitual(serverLevel, pos, table, sealing, boundBasukes);
         return true;
     }
@@ -56,18 +61,8 @@ public final class BasukeSummon {
     }
 
     private static List<Basuke> findPresentBoundBasukes(ServerLevel level, BlockPos tablePos) {
-        AABB searchArea =
-                new AABB(
-                        tablePos.getX() - 0.5D,
-                        tablePos.getY(),
-                        tablePos.getZ() - 0.5D,
-                        tablePos.getX() + 1.5D,
-                        tablePos.getY() + 3.0D,
-                        tablePos.getZ() + 1.5D);
-        return level.getEntitiesOfClass(
-                Basuke.class,
-                searchArea,
-                basuke -> basuke.isAlive() && basuke.isBoundToVocoTable() && tablePos.equals(basuke.getVocoTablePos()));
+        AABB searchArea = new AABB(tablePos).inflate(0.5D, 0, 0.5D).expandTowards(0, 2, 0);
+        return level.getEntitiesOfClass(Basuke.class, searchArea, basuke -> basuke.isAlive() && basuke.isBoundToTable(tablePos));
     }
 
     private static void completeRitual(
@@ -89,18 +84,19 @@ public final class BasukeSummon {
             for (Basuke basuke : boundBasukes) {
                 if (basuke.isAlive()) basuke.discard();
             }
-        } else {
-            table.activateBasukeFromRotaryDialers(level);
         }
     }
 
     private static void spawnLightning(ServerLevel level, BlockPos pos) {
         //? if >=26.2 {
-        /*LightningBolt lightning = net.minecraft.world.entity.EntityTypes.LIGHTNING_BOLT.create(level, EntitySpawnReason.TRIGGERED);
-        *///?} else if >=1.21.2 <26.2 {
-        LightningBolt lightning = EntityType.LIGHTNING_BOLT.create(level, EntitySpawnReason.TRIGGERED);
+        /*var type = EntityTypes.LIGHTNING_BOLT;
+        *///?} else {
+        var type = EntityType.LIGHTNING_BOLT;
+        //?}
+        //? if >=1.21.2 {
+        LightningBolt lightning = type.create(level, EntitySpawnReason.TRIGGERED);
         //?} else {
-        /*LightningBolt lightning = EntityType.LIGHTNING_BOLT.create(level);
+        /*LightningBolt lightning = type.create(level);
         *///?}
         if (lightning == null) return;
         //? if >=1.21.5 {

@@ -7,6 +7,7 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import space.anatomyuniverse.musavacca.MusaCore;
 import space.anatomyuniverse.musavacca.block.ModBlocks;
@@ -20,10 +21,9 @@ import space.anatomyuniverse.musavacca.block.custom.logic.PearlFlameConversion;
 import space.anatomyuniverse.musavacca.block.custom.logic.VocoReceptorLogic.ReceptorPosition;
 import space.anatomyuniverse.musavacca.tint.BlockTintData;
 import space.anatomyuniverse.musavacca.tint.DynamicPearlTintSource;
-import net.minecraft.world.phys.Vec3;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints;
-import space.anatomyuniverse.musavacca.tint.PearlTintProfiles;
 import space.anatomyuniverse.musavacca.tint.PearlTintProfiles.Settings;
+import space.anatomyuniverse.musavacca.tint.PearlTintProfiles;
 import space.anatomyuniverse.musavacca.tint.SpriteTint;
 
 import java.util.ArrayList;
@@ -80,7 +80,7 @@ public final class BlockTint {
     private int opaqueFaces;
 
     private BlockTint(int color, Settings settings, Predicate<TextureAtlasSprite> filter,
-                             Geometry geometry, @Nullable int[] cornerColors) {
+                      Geometry geometry, @Nullable int[] cornerColors) {
         this.color = color;
         this.settings = Objects.requireNonNull(settings);
         this.filter = Objects.requireNonNull(filter);
@@ -172,10 +172,6 @@ public final class BlockTint {
 
     public boolean imbued() { return geometry == Geometry.COPIED_MATERIAL; }
     public boolean replacesMaterialColor() { return imbued() && MusavaccaTints.hasTint(color); }
-    boolean needsPreparation() {
-        return enclosed() || analyzesMaterial();
-    }
-
     private boolean analyzesMaterial() {
         return settings.dynamic() && cornerColors == null && MusavaccaTints.hasTint(color);
     }
@@ -204,11 +200,7 @@ public final class BlockTint {
             if (!withinBlock(p.x(), p.y(), p.z(), axis, plane)) return false;
         }
         *///?} else {
-        //? if >=1.21.5 {
-        int[] vertices = quad.vertices();
-        //?} else {
-        /*int[] vertices = quad.getVertices();
-        *///?}
+        int[] vertices = vertices(quad);
         int stride = vertices.length / 4;
         for (int i = 0; i < 4; i++) {
             int offset = i * stride;
@@ -265,11 +257,7 @@ public final class BlockTint {
             z += position.z();
         }
         *///?} else {
-        //? if >=1.21.5 {
-        int[] vertices = quad.vertices();
-        //?} else {
-        /*int[] vertices = quad.getVertices();
-        *///?}
+        int[] vertices = vertices(quad);
         int stride = vertices.length / 4;
         for (int i = 0; i < 4; i++) {
             x += Float.intBitsToFloat(vertices[i * stride]);
@@ -288,7 +276,7 @@ public final class BlockTint {
     }
 
     public <T> boolean prepareMaterial(Iterable<T> parts, BiFunction<T, Direction, List<BakedQuad>> quads) {
-        if (!needsPreparation()) return true;
+        if (!enclosed() && !analyzesMaterial()) return true;
         List<BakedQuad> all = new ArrayList<>();
         for (T part : parts) {
             for (Direction side : DIRECTIONS) all.addAll(quads.apply(part, side));
@@ -328,11 +316,7 @@ public final class BlockTint {
             p[i][0] = position.x(); p[i][1] = position.y(); p[i][2] = position.z();
         }
         *///?} else {
-        //? if >=1.21.5 {
-        int[] vertices = quad.vertices();
-        //?} else {
-        /*int[] vertices = quad.getVertices();
-        *///?}
+        int[] vertices = vertices(quad);
         int stride = vertices.length / 4;
         for (int i = 0; i < 4; i++) {
             for (int axis = 0; axis < 3; axis++) p[i][axis] = Float.intBitsToFloat(vertices[i * stride + axis]);
@@ -367,18 +351,6 @@ public final class BlockTint {
         return recolored == null ? quad : recolor(quad, recolored);
     }
 
-    //? if >=26.1 {
-    /*private static BakedQuad.MaterialInfo itemMaterial(BakedQuad.MaterialInfo info, int index) {
-        return new BakedQuad.MaterialInfo(info.sprite(), info.layer(), info.itemRenderType(),
-                //? if >=26.3 {
-                /^info.itemGlintRenderType(), info.itemGlintSpecialRenderType(), index, info.shadeDirectionOverride(),
-                ^///?} else {
-                index, info.shade(),
-                //?}
-                info.lightEmission(), info.ambientOcclusion());
-    }
-    *///?}
-
     private static float remap(float value, float from0, float from1, float to0, float to1) {
         return to0 + (value - from0) / (from1 - from0) * (to1 - to0);
     }
@@ -403,41 +375,31 @@ public final class BlockTint {
                 uv(quad.packedUV0(), from, to), uv(quad.packedUV1(), from, to),
                 uv(quad.packedUV2(), from, to), uv(quad.packedUV3(), from, to),
                 //? if >=26.1 {
-                /^quad.direction(), material(quad.materialInfo(), to), quad.bakedNormals(), quad.bakedColors());
+                /^quad.direction(), material(quad.materialInfo(), to, tintIndex(quad)), quad.bakedNormals(), quad.bakedColors());
                 ^///?} else {
                 quad.tintIndex(), quad.direction(), to, quad.shade(), quad.lightEmission(),
                 quad.bakedNormals(), quad.bakedColors(), quad.hasAmbientOcclusion());
                 //?}
         *///?} else {
-        //? if >=1.21.5 {
-        int[] vertices = quad.vertices().clone();
-        //?} else {
-        /*int[] vertices = quad.getVertices().clone();
-        *///?}
+        int[] vertices = vertices(quad).clone();
         int stride = vertices.length / 4;
         for (int i = 0; i < 4; i++) {
             int offset = i * stride + 4;
             vertices[offset] = Float.floatToRawIntBits(u(Float.intBitsToFloat(vertices[offset]), from, to));
             vertices[offset + 1] = Float.floatToRawIntBits(v(Float.intBitsToFloat(vertices[offset + 1]), from, to));
         }
-        //? if >=1.21.5 {
-        return new BakedQuad(vertices, quad.tintIndex(), quad.direction(), to, quad.shade(), quad.lightEmission(), quad.hasAmbientOcclusion());
-        //?} else if >=1.21.3 {
-        /*return new BakedQuad(vertices, quad.getTintIndex(), quad.getDirection(), to, quad.isShade(), quad.getLightEmission(), quad.hasAmbientOcclusion());
-        *///?} else {
-        /*return new BakedQuad(vertices, quad.getTintIndex(), quad.getDirection(), to, quad.isShade(), quad.hasAmbientOcclusion());
-        *///?}
+        return copy(quad, vertices, tintIndex(quad), to, shaded(quad));
         //?}
     }
 
     //? if >=26.1 {
-    /*private static BakedQuad.MaterialInfo material(BakedQuad.MaterialInfo info, TextureAtlasSprite sprite) {
+    /*private static BakedQuad.MaterialInfo material(BakedQuad.MaterialInfo info, TextureAtlasSprite sprite, int index) {
         return new BakedQuad.MaterialInfo(sprite, info.layer(), info.itemRenderType(),
                 //? if >=26.3 {
                 /^info.itemGlintRenderType(), info.itemGlintSpecialRenderType(),
-                info.tintIndex(), info.shadeDirectionOverride(),
+                index, info.shadeDirectionOverride(),
                 ^///?} else {
-                info.tintIndex(), info.shade(),
+                index, info.shade(),
                 //?}
                 info.lightEmission(), info.ambientOcclusion());
     }
@@ -454,7 +416,7 @@ public final class BlockTint {
         *///?}
     }
 
-    public static int multiply(int original, int tint) {
+    private static int multiply(int original, int tint) {
         if (tint == MusavaccaTints.NO_TINT) return original;
         return (original & 0xFF000000)
                 | ((((original >>> 16) & 255) * ((tint >>> 16) & 255) / 255) << 16)
@@ -487,17 +449,13 @@ public final class BlockTint {
                 new Vector3f(quad.position3()).add((float) translation.x, (float) translation.y, (float) translation.z),
                 quad.packedUV0(), quad.packedUV1(), quad.packedUV2(), quad.packedUV3(),
                 //? if >=26.1 {
-                /^quad.direction(), itemMaterial(quad.materialInfo(), index), quad.bakedNormals(), colors);
+                /^quad.direction(), material(quad.materialInfo(), sprite(quad), index), quad.bakedNormals(), colors);
                 ^///?} else {
                 index, quad.direction(), quad.sprite(), quad.shade(), quad.lightEmission(),
                 quad.bakedNormals(), colors, quad.hasAmbientOcclusion());
                 //?}
         *///?} else {
-        //? if >=1.21.5 {
-        int[] vertices = quad.vertices().clone();
-        //?} else {
-        /*int[] vertices = quad.getVertices().clone();
-        *///?}
+        int[] vertices = vertices(quad).clone();
         int stride = vertices.length / 4;
         for (int i = 0; i < 4; i++) {
             int offset = i * stride;
@@ -509,17 +467,42 @@ public final class BlockTint {
                 vertices[offset + 3] = swapRedBlue(argb);
             }
         }
-        //? if >=1.21.5 {
-        return new BakedQuad(vertices, index, quad.direction(), quad.sprite(), quad.shade(), quad.lightEmission(), quad.hasAmbientOcclusion());
-        //?} else if >=1.21.3 {
-        /*return new BakedQuad(vertices, index, quad.getDirection(), quad.getSprite(), quad.isShade(), quad.getLightEmission(), quad.hasAmbientOcclusion());
-        *///?} else {
-        /*return new BakedQuad(vertices, index, quad.getDirection(), quad.getSprite(), quad.isShade(), quad.hasAmbientOcclusion());
-        *///?}
+        return copy(quad, vertices, index, sprite(quad), shaded(quad));
         //?}
     }
 
+    //? if <26.1 {
+    static boolean shaded(BakedQuad quad) {
+        //? if >=1.21.5 {
+        return quad.shade();
+        //?} else {
+        /*return quad.isShade();
+        *///?}
+    }
+    //?}
+
     //? if <1.21.11 {
+    static int[] vertices(BakedQuad quad) {
+        //? if >=1.21.5 {
+        return quad.vertices();
+        //?} else {
+        /*return quad.getVertices();
+        *///?}
+    }
+
+    static BakedQuad copy(BakedQuad quad, int[] vertices, int index, TextureAtlasSprite sprite, boolean shade) {
+        return new BakedQuad(vertices, index,
+                //? if >=1.21.5 {
+                quad.direction(), sprite, shade, quad.lightEmission(),
+                //?} else {
+                /*quad.getDirection(), sprite, shade,
+                //? if >=1.21.2 {
+                quad.getLightEmission(),
+                //?}
+                *///?}
+                quad.hasAmbientOcclusion());
+    }
+
     private static int swapRedBlue(int color) {
         return (color & 0xFF00FF00) | ((color >>> 16) & 255) | ((color & 255) << 16);
     }

@@ -2,8 +2,8 @@ package space.anatomyuniverse.musavacca.mixin.client;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.renderer.texture.SpriteContents;
-import net.minecraft.client.resources.metadata.animation.FrameSize;
 import net.minecraft.client.resources.metadata.animation.AnimationMetadataSection;
+import net.minecraft.client.resources.metadata.animation.FrameSize;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
@@ -13,10 +13,12 @@ import java.util.Optional;
 
 //? if >=1.21.9 {
 /*import net.minecraft.server.packs.metadata.MetadataSectionType;
+import java.util.List;
+import org.spongepowered.asm.mixin.Final;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import java.util.List;
 *///?}
 //? if >=1.21.11 {
 /*import net.minecraft.client.resources.metadata.texture.TextureMetadataSection;
@@ -28,10 +30,9 @@ import net.minecraft.resources.ResourceLocation;
 @Mixin(SpriteContents.class)
 public abstract class SpriteContentsMixin implements SpriteTint.Source {
     @Unique @Nullable private SpriteTint.Variants musavacca$tints;
-    @Unique @Nullable private SpriteTint.Family musavacca$family;
     //? if >=1.21.9 {
     /*@Unique private Optional<AnimationMetadataSection> musavacca$animation = Optional.empty();
-    @Unique private List<MetadataSectionType.WithValue<?>> musavacca$metadata = List.of();
+    @Shadow @Final private List<MetadataSectionType.WithValue<?>> additionalMetadata;
     //? if >=1.21.11 {
     /^@Unique private Optional<TextureMetadataSection> musavacca$texture = Optional.empty();
     ^///?}
@@ -56,7 +57,6 @@ public abstract class SpriteContentsMixin implements SpriteTint.Source {
             ^///?}
             CallbackInfo ci) {
         musavacca$animation = animation;
-        musavacca$metadata = metadata;
         //? if >=1.21.11 {
         /^musavacca$texture = texture;
         ^///?}
@@ -74,9 +74,9 @@ public abstract class SpriteContentsMixin implements SpriteTint.Source {
         SpriteContents source = (SpriteContents) (Object) this;
         return new SpriteContents(id, new FrameSize(source.width(), source.height()), image,
                 //? if >=1.21.11 {
-                /*musavacca$animation, musavacca$metadata, musavacca$texture
+                /*musavacca$animation, additionalMetadata, musavacca$texture
                 *///?} else if >=1.21.9 {
-                /*musavacca$animation, musavacca$metadata
+                /*musavacca$animation, additionalMetadata
                 *///?} else {
                 source.metadata()
                 //?}
@@ -85,8 +85,6 @@ public abstract class SpriteContentsMixin implements SpriteTint.Source {
 
     @Override public SpriteTint.Variants musavacca$tints() { return musavacca$tints; }
     @Override public void musavacca$tints(SpriteTint.Variants variants) { musavacca$tints = variants; }
-    @Override public SpriteTint.Family musavacca$family() { return musavacca$family; }
-    @Override public void musavacca$family(SpriteTint.Family family) { musavacca$family = family; }
 
     @Override
     public Optional<AnimationMetadataSection> musavacca$animation() {

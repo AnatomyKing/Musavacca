@@ -2,24 +2,19 @@ package space.anatomyuniverse.musavacca.tint;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
-import com.google.gson.JsonElement;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
-import com.mojang.logging.LogUtils;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.metadata.animation.AnimationMetadataSection;
-import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.util.GsonHelper;
 import org.jetbrains.annotations.Nullable;
 import space.anatomyuniverse.musavacca.render.BlockTint;
 import space.anatomyuniverse.musavacca.render.DirectRenderTypes;
 import space.anatomyuniverse.musavacca.tint.PearlTintProfiles.Settings;
 import space.anatomyuniverse.musavacca.tint.ProceduralPearlTintSource.Lab;
 
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -186,11 +181,11 @@ public final class SpriteTint {
 
     @Nullable
     public static Data data(TextureAtlasSprite sprite, boolean dynamic) {
-        return data(sprite.contents(), dynamic);
+        return data(sprite.contents(), dynamic, null);
     }
 
     @Nullable
-    static Data data(SpriteContents contents, boolean dynamic) {
+    static Data data(SpriteContents contents, boolean dynamic, @Nullable Family family) {
         if (!((Object) contents instanceof Source source)) return null;
         synchronized (source) {
             Variants variants = source.musavacca$tints();
@@ -206,7 +201,6 @@ public final class SpriteTint {
                 MaterialPalette material = materialPalette(image);
                 result = new Data(contents, material.tones(), alpha, color -> material.indices().get(color & 0xFFFFFF));
             } else {
-                Family family = source.musavacca$family();
                 Histogram range = family == null ? histogram(image) : family.histogram();
                 int[] lookup = range.lookup();
                 result = new Data(contents, range.tones(), alpha, color -> lookup[gray(color)]);
@@ -373,7 +367,7 @@ public final class SpriteTint {
                 ignored -> ProceduralPearlTintSource.palette(color, settings, tones.grays()));
     }
 
-    public static final class Family {
+    static final class Family {
         private Family parent = this;
         private final List<SpriteContents> sources = new ArrayList<>();
         private Histogram range;
@@ -396,50 +390,29 @@ public final class SpriteTint {
 
         private Histogram histogram() {
             Family root = root();
-            synchronized (root) {
-                if (root.range == null) {
-                    root.range = new Histogram();
-                    for (SpriteContents source : root.sources) root.range.merge(SpriteTint.histogram(source.getOriginalImage()));
-                }
-                return root.range;
+            if (root.range == null) {
+                root.range = new Histogram();
+                for (SpriteContents source : root.sources) root.range.merge(SpriteTint.histogram(source.getOriginalImage()));
             }
+            return root.range;
         }
     }
 
-    static void groupFrames(List<SpriteContents> sprites, ResourceManager resources) {
-        Map<
-                //? if >=1.21.11 {
-                /*Identifier,
-                *///?} else {
-                ResourceLocation,
-                //?}
-                Family> families = new HashMap<>();
+    static Map<String, Family> groupFrames(List<SpriteContents> sprites, List<List<String>> groups) {
+        Map<String, Family> families = new HashMap<>();
         for (SpriteContents sprite : sprites) {
-            Family family = new Family(sprite);
-            families.put(sprite.name(), family);
-            ((Source) sprite).musavacca$family(family);
+            families.put(sprite.name().toString(), new Family(sprite));
         }
-        for (var entry : resources.listResources("particles", id -> id.getPath().endsWith(".json")).entrySet()) {
-            try (var reader = entry.getValue().openAsReader()) {
-                var textures = GsonHelper.parse(reader).getAsJsonArray("textures");
-                if (textures == null) continue;
-                Family first = null;
-                for (JsonElement texture : textures) {
-                    var id =
-                            //? if >=1.21.11 {
-                            /*Identifier.parse(GsonHelper.convertToString(texture, "texture"));
-                            *///?} else {
-                            ResourceLocation.parse(GsonHelper.convertToString(texture, "texture"));
-                            //?}
-                    Family family = families.get(id);
-                    if (family == null) continue;
-                    if (first == null) first = family;
-                    else first.merge(family);
-                }
-            } catch (IOException | RuntimeException exception) {
-                LogUtils.getLogger().warn("Skipping particle frame grouping for {}", entry.getKey(), exception);
+        for (var group : groups) {
+            Family first = null;
+            for (String name : group) {
+                Family family = families.get(name);
+                if (family == null) continue;
+                if (first == null) first = family;
+                else first.merge(family);
             }
         }
+        return families;
     }
 
     private record Sample(int rgb, Lab lab, long weight) {}
@@ -592,8 +565,6 @@ public final class SpriteTint {
                 NativeImage image);
         @Nullable Variants musavacca$tints();
         void musavacca$tints(Variants variants);
-        @Nullable Family musavacca$family();
-        void musavacca$family(Family family);
         Optional<AnimationMetadataSection> musavacca$animation();
     }
 }

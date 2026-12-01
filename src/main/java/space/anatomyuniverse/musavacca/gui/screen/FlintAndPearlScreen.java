@@ -14,23 +14,15 @@ import net.minecraft.client.renderer.texture.SpriteContents;
 *///?}
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
-import net.minecraft.world.item.ItemStack;
 import space.anatomyuniverse.musavacca.MusaCore;
-import space.anatomyuniverse.musavacca.component.ModDataComponents;
 import space.anatomyuniverse.musavacca.gui.menu.FlintAndPearlMenu;
 import space.anatomyuniverse.musavacca.gui.menu.payloads.FlintAndPearlColorPayload;
-import space.anatomyuniverse.musavacca.item.PearlIgniter;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints;
 import space.anatomyuniverse.musavacca.tint.PearlTintProfiles;
 import space.anatomyuniverse.musavacca.tint.SpriteTint;
 
 import java.util.Objects;
 import java.util.concurrent.ThreadLocalRandom;
-//? if >=1.21.6 {
-import net.neoforged.neoforge.client.network.ClientPacketDistributor;
-//?} else {
-/*import net.neoforged.neoforge.network.PacketDistributor;
-*///?}
 //? if >=26.1 {
 /*import net.minecraft.client.gui.GuiGraphicsExtractor;
 *///?} else if >=1.21.2 <1.21.6 {
@@ -840,12 +832,17 @@ public class FlintAndPearlScreen extends AbstractContainerScreen<FlintAndPearlMe
     }
 
     @Override
+    public void onClose() {
+        this.flushColorSync();
+        super.onClose();
+    }
+
+    @Override
     public void removed() {
         this.activeSlider = null;
         this.stopEditing();
         this.clearPress();
         this.clearFlash();
-        this.flushColorSync();
         super.removed();
     }
 
@@ -958,21 +955,8 @@ public class FlintAndPearlScreen extends AbstractContainerScreen<FlintAndPearlMe
     private void queueColorSync() {
         int rgb = MusavaccaTints.rgb(this.getPreviewRgb());
         this.menu.setHexColor(rgb);
-        this.updateLocalHeldStack(rgb);
-        this.pendingSyncRgb = rgb;
+        this.pendingSyncRgb = rgb == this.lastSyncedRgb ? -1 : rgb;
         this.flushColorSyncIfReady();
-    }
-
-    private void updateLocalHeldStack(int rgb) {
-        ItemStack stack = this.getHeldStack();
-        if (!stack.isEmpty() && PearlIgniter.is(stack)) {
-            stack.set(ModDataComponents.HEX_COLOR.get(), MusavaccaTints.rgb(rgb));
-        }
-    }
-
-    private ItemStack getHeldStack() {
-        if (this.minecraft == null || this.minecraft.player == null) return ItemStack.EMPTY;
-        return this.minecraft.player.getItemInHand(this.menu.getHand());
     }
 
     private void flushColorSyncIfReady() {
@@ -983,16 +967,11 @@ public class FlintAndPearlScreen extends AbstractContainerScreen<FlintAndPearlMe
     }
 
     private void flushColorSync() {
-        if (this.pendingSyncRgb < 0 || this.pendingSyncRgb == this.lastSyncedRgb) {
-            return;
-        }
+        if (this.pendingSyncRgb < 0 || this.minecraft == null || this.minecraft.player == null) return;
+        this.minecraft.player.connection.send(new FlintAndPearlColorPayload(this.menu.containerId, this.pendingSyncRgb));
         this.lastSyncedRgb = this.pendingSyncRgb;
+        this.pendingSyncRgb = -1;
         this.lastSyncNanos = System.nanoTime();
-        //? if >=1.21.6 {
-        ClientPacketDistributor.sendToServer(new FlintAndPearlColorPayload(this.pendingSyncRgb));
-        //?} else {
-        /*PacketDistributor.sendToServer(new FlintAndPearlColorPayload(this.pendingSyncRgb));
-        *///?}
     }
 
     private static HsvColor rgbToHsv(int rgb) {

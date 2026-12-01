@@ -189,8 +189,8 @@ public class PearlPortalBlockEntity extends BlockEntity implements HexSource {
     }
 
     public void cleanupBeforeRemoval() {
-        if (this.level instanceof ServerLevel serverLevel && !PearlPortalNetwork.isDestroyingPortal() && this.isValidPortalTile()) {
-            PearlPortalNetwork.destroyPortal(serverLevel, this.portalId);
+        if (this.level instanceof ServerLevel serverLevel) {
+            PearlPortalNetwork.destroyPortal(serverLevel, this);
         }
     }
 

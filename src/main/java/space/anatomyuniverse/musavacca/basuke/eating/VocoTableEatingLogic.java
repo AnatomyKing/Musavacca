@@ -57,10 +57,19 @@ public final class VocoTableEatingLogic {
             return DEFAULT_EATING_TIME_TICKS;
         }
 
+        default boolean sameAs(@Nullable Action other) {
+            return this.equals(other);
+        }
+
         boolean complete(Basuke basuke, ServerLevel level, ItemStack heldStack);
     }
 
     private record CraftingAction(@NotNull Recipe recipe) implements Action {
+        @Override
+        public boolean sameAs(@Nullable Action other) {
+            return other instanceof CraftingAction crafting && this.recipe.sameAs(crafting.recipe);
+        }
+
         @Override
         public boolean complete(Basuke basuke, ServerLevel level, ItemStack heldStack) {
             return VocoTableCrafting.completeActiveRecipe(basuke, level, heldStack, this.recipe);

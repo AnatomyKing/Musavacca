@@ -13,6 +13,7 @@ import space.anatomyuniverse.musavacca.tint.MusavaccaTints;
 
 public class FlintAndPearlMenu extends AbstractContainerMenu {
     private final InteractionHand hand;
+    private final ItemStack openingStack;
     private int hexColor;
 
     public FlintAndPearlMenu(int containerId, Inventory inventory, RegistryFriendlyByteBuf buffer) {
@@ -22,6 +23,7 @@ public class FlintAndPearlMenu extends AbstractContainerMenu {
     public FlintAndPearlMenu(int containerId, Inventory inventory, InteractionHand hand, int hexColor) {
         super(ModMenuRegistries.FLINT_AND_PEARL_MENU.get(), containerId);
         this.hand = hand;
+        this.openingStack = inventory.player.getItemInHand(hand);
         this.hexColor = MusavaccaTints.resolve(hexColor);
     }
 
@@ -39,7 +41,7 @@ public class FlintAndPearlMenu extends AbstractContainerMenu {
 
     public boolean applyHexColor(Player player, int hexColor) {
         ItemStack stack = player.getItemInHand(this.hand);
-        if (!PearlIgniter.is(stack)) return false;
+        if (stack != this.openingStack || !PearlIgniter.is(stack)) return false;
         int color = MusavaccaTints.resolve(hexColor);
         stack.set(ModDataComponents.HEX_COLOR.get(), color);
         this.hexColor = color;
@@ -53,6 +55,6 @@ public class FlintAndPearlMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return true;
+        return player.level().isClientSide() || player.getItemInHand(this.hand) == this.openingStack && PearlIgniter.is(this.openingStack);
     }
 }

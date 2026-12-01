@@ -58,17 +58,21 @@ public final class BreakHexLogic {
                 && !state.getValue(HexBlock.CLIPPED)
                 && !BreakBlock.isAttachedStem(aboveState, ModBlocks.MUSAVACCA_EGG.get())
                 && isMusavaccaStem(aboveState)
+                && !level.isOutsideBuildHeight(belowPos.getY())
                 && level.getBlockState(belowPos).isAir()
                 && !level.isWaterAt(belowPos);
     }
 
     public static void growHexIntoEggPair(ServerLevel level, BlockPos pos, BlockState hexState) {
         Integer savedHex = getStoredHexColor(level, pos);
-        BlockPos belowPos = pos.below();
-        level.setBlock(pos, BreakBlock.makeAttachedStem(ModBlocks.MUSAVACCA_EGG.get()), Block.UPDATE_ALL);
-        level.setBlock(belowPos, hexState.setValue(HexBlock.CLIPPED, false), Block.UPDATE_ALL);
+        BlockPos flowerPos = pos.below();
+        if (!level.setBlock(pos, BreakBlock.makeAttachedStem(ModBlocks.MUSAVACCA_EGG.get()), Block.UPDATE_ALL)) return;
+        if (!level.setBlock(flowerPos, hexState, Block.UPDATE_ALL)) {
+            flowerPos = pos;
+            if (!level.setBlock(flowerPos, hexState, Block.UPDATE_ALL)) return;
+        }
         if (savedHex == null) return;
-        BlockEntity be = level.getBlockEntity(belowPos);
+        BlockEntity be = level.getBlockEntity(flowerPos);
         if (be instanceof HexBlockEntity hexBe) {
             hexBe.setHexColor(savedHex);
         }

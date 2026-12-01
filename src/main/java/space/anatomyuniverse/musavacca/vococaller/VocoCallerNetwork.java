@@ -14,6 +14,7 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import space.anatomyuniverse.musavacca.MusaMessages;
+import space.anatomyuniverse.musavacca.block.custom.logic.VocoDustRide;
 import space.anatomyuniverse.musavacca.component.ModDataComponents;
 import space.anatomyuniverse.musavacca.economy.TeleportEconomy;
 import space.anatomyuniverse.musavacca.effect.ModMobEffects;
@@ -148,11 +149,12 @@ public final class VocoCallerNetwork {
     }
 
     public static TeleportEconomy.Result teleportToPhone(ServerPlayer caller, HexTeleportDirectory.PhoneRegistration registration, int cost) {
-        if (caller == null || registration == null || !caller.isAlive()) return TeleportEconomy.Result.FAILED;
+        if (caller == null || registration == null || !caller.isAlive() || VocoDustRide.isRiding(caller)) return TeleportEconomy.Result.FAILED;
         MinecraftServer server = caller.level().getServer();
         if (server == null || isCalling(caller.getUUID())) return TeleportEconomy.Result.FAILED;
         for (ServerPlayer recipient : server.getPlayerList().getPlayers()) {
             if (!recipient.isAlive()
+                    || VocoDustRide.isRiding(recipient)
                     || !carriesPhone(recipient, registration.hexColor())
                     || PENDING_CALLS.containsKey(recipient.getUUID())
                     || recipient.hasEffect(ModMobEffects.PLAYER_STATUS)) {
@@ -209,12 +211,14 @@ public final class VocoCallerNetwork {
         MinecraftServer server = recipient.level().getServer();
         if (server == null
                 || !recipient.isAlive()
+                || VocoDustRide.isRiding(recipient)
                 || recipient.getEffect(ModMobEffects.PLAYER_STATUS) != call.effect()
                 || server.overworld().getGameTime() >= call.expiresAt()) {
             return false;
         }
         ServerPlayer caller = server.getPlayerList().getPlayer(call.callerId());
-        return caller != null && caller.isAlive() && isActive(server, call.phoneHex()) && carriesPhone(recipient, call.phoneHex());
+        return caller != null && caller.isAlive() && !VocoDustRide.isRiding(caller)
+                && isActive(server, call.phoneHex()) && carriesPhone(recipient, call.phoneHex());
     }
 
     private static boolean isCalling(UUID playerId) {

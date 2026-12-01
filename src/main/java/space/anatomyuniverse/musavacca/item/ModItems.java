@@ -1,17 +1,14 @@
 package space.anatomyuniverse.musavacca.item;
 
-//? if >=1.21.11 {
-/*import net.minecraft.util.Util;
-*///?} else {
-import net.minecraft.Util;
-//?}
 //? if >=1.21.2 {
+import static net.minecraft.world.item.equipment.ArmorType.BODY;
 import static net.minecraft.world.item.equipment.ArmorType.BOOTS;
 import static net.minecraft.world.item.equipment.ArmorType.CHESTPLATE;
 import static net.minecraft.world.item.equipment.ArmorType.HELMET;
 import static net.minecraft.world.item.equipment.ArmorType.LEGGINGS;
 //?} else {
-/*import static net.minecraft.world.item.ArmorItem.Type.BOOTS;
+/*import static net.minecraft.world.item.ArmorItem.Type.BODY;
+import static net.minecraft.world.item.ArmorItem.Type.BOOTS;
 import static net.minecraft.world.item.ArmorItem.Type.CHESTPLATE;
 import static net.minecraft.world.item.ArmorItem.Type.HELMET;
 import static net.minecraft.world.item.ArmorItem.Type.LEGGINGS;
@@ -22,7 +19,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.food.Foods;
 import net.minecraft.world.item.*;
@@ -43,16 +39,16 @@ import space.anatomyuniverse.musavacca.item.custom.potassium.PotassiumHoeItem;
 import space.anatomyuniverse.musavacca.item.custom.potassium.PotassiumPickaxeItem;
 import space.anatomyuniverse.musavacca.item.custom.potassium.PotassiumShovelItem;
 import space.anatomyuniverse.musavacca.item.custom.potassium.PotassiumSwordItem;
+import space.anatomyuniverse.musavacca.item.custom.potassium.PotassiumThrow;
 
-import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 //? if >=1.21.11 {
 /*import net.minecraft.resources.Identifier;
 *///?} else {
 import net.minecraft.resources.ResourceLocation;
 //?}
 //? if >=1.21.2 {
-import net.minecraft.world.item.component.Consumable;
 import net.minecraft.world.item.component.Consumables;
 import net.minecraft.world.item.equipment.ArmorMaterial;
 import net.minecraft.world.item.equipment.ArmorType;
@@ -98,7 +94,6 @@ public final class ModItems {
     *///?}
     private static final FoodProperties POTASSIUM_FOOD = new FoodProperties.Builder().nutrition(8).saturationModifier(0.8F).build();
     //? if >=1.21.2 {
-    private static final Consumable POTASSIUM_CONSUMABLE = Consumables.defaultFood().consumeSeconds(1.6F).build();
     //? if >=1.21.4 {
     public static final ResourceKey<EquipmentAsset> POTASSIUM_EQUIPMENT_ASSET = equipmentAsset("potassium");
     //?} else {
@@ -106,11 +101,11 @@ public final class ModItems {
     *///?}
     //?}
     //? if >=1.21.2 {
-    public static final ArmorMaterial POTASSIUM_ARMOR_MATERIAL = potassiumArmorMaterial(POTASSIUM_EQUIPMENT_ASSET);
+    public static final ArmorMaterial POTASSIUM_ARMOR_MATERIAL = potassiumArmorMaterial();
 
     //?} else {
     /*public static final DeferredHolder<ArmorMaterial, ArmorMaterial> POTASSIUM_ARMOR_MATERIAL =
-            ARMOR_MATERIALS.register("potassium", () -> potassiumArmorMaterial1211("potassium"));
+            ARMOR_MATERIALS.register("potassium", ModItems::potassiumArmorMaterial);
 
     *///?}
     private static DeferredItem<BlockItem> doorItem(String name, boolean lit, boolean litPortal) {
@@ -219,9 +214,7 @@ public final class ModItems {
     public static final DeferredItem<SmithingTemplateItem> POTASSIUM_UPGRADE_SMITHING_TEMPLATE =
             ITEMS.registerItem(ModSmithingTemplates.POTASSIUM_UPGRADE.registryPath(), ModSmithingTemplates.POTASSIUM_UPGRADE::create);
     public static final DeferredItem<Item> MUSAVACCA_EXUDATE =
-            ITEMS.registerItem(
-                    "musavacca_exudate",
-                    props -> new Item(exudateProperties(props.stacksTo(16).craftRemainder(Items.GLASS_BOTTLE).rarity(Rarity.UNCOMMON))));
+            ITEMS.registerItem("musavacca_exudate", ModItems::createExudate);
     public static final DeferredItem<Item> BANANA_PHONE =
             ITEMS.registerItem(
                     "banana_phone",
@@ -269,31 +262,23 @@ public final class ModItems {
     public static final DeferredItem<Item> POTASSIUM_SWORD =
             ITEMS.registerItem(
                     "potassium_sword",
-                    props -> new PotassiumSwordItem(POTASSIUM_TOOL_MATERIAL, 3.0F, -2.4F, potassiumFoodProperties(props)));
+                    props -> new PotassiumSwordItem(POTASSIUM_TOOL_MATERIAL, 3.0F, -2.4F, props.food(POTASSIUM_FOOD)));
     public static final DeferredItem<Item> POTASSIUM_THROWABLE_TOOL =
-            ITEMS.registerItem(
-                    "potassium_throwable_tool",
-                    props ->
-                            new Item(props.stacksTo(1)) {
-                                @Override
-                                public boolean onDroppedByPlayer(ItemStack stack, Player player) {
-                                    return false;
-                                }
-                            });
+            ITEMS.registerItem("potassium_throwable_tool", PotassiumThrow::new);
     public static final DeferredItem<Item> POTASSIUM_SHOVEL =
             ITEMS.registerItem(
                     "potassium_shovel",
-                    props -> new PotassiumShovelItem(POTASSIUM_TOOL_MATERIAL, 1.5F, -3.0F, potassiumFoodProperties(props)));
+                    props -> new PotassiumShovelItem(POTASSIUM_TOOL_MATERIAL, 1.5F, -3.0F, props.food(POTASSIUM_FOOD)));
     public static final DeferredItem<Item> POTASSIUM_PICKAXE =
             ITEMS.registerItem(
                     "potassium_pickaxe",
-                    props -> new PotassiumPickaxeItem(POTASSIUM_TOOL_MATERIAL, 1.0F, -2.8F, potassiumFoodProperties(props)));
+                    props -> new PotassiumPickaxeItem(POTASSIUM_TOOL_MATERIAL, 1.0F, -2.8F, props.food(POTASSIUM_FOOD)));
     public static final DeferredItem<Item> POTASSIUM_AXE =
             ITEMS.registerItem(
-                    "potassium_axe", props -> new PotassiumAxeItem(POTASSIUM_TOOL_MATERIAL, 5.0F, -3.0F, potassiumFoodProperties(props)));
+                    "potassium_axe", props -> new PotassiumAxeItem(POTASSIUM_TOOL_MATERIAL, 5.0F, -3.0F, props.food(POTASSIUM_FOOD)));
     public static final DeferredItem<Item> POTASSIUM_HOE =
             ITEMS.registerItem(
-                    "potassium_hoe", props -> new PotassiumHoeItem(POTASSIUM_TOOL_MATERIAL, -3.5F, 0.0F, potassiumFoodProperties(props)));
+                    "potassium_hoe", props -> new PotassiumHoeItem(POTASSIUM_TOOL_MATERIAL, -3.5F, 0.0F, props.food(POTASSIUM_FOOD)));
     public static final DeferredItem<Item> POTASSIUM_HELMET =
             ITEMS.registerItem("potassium_helmet", props -> createPotassiumArmor(props, HELMET));
     public static final DeferredItem<Item> POTASSIUM_CHESTPLATE =
@@ -316,19 +301,12 @@ public final class ModItems {
         *///?}
     }
 
-    private static Item.Properties exudateProperties(Item.Properties props) {
+    private static Item createExudate(Item.Properties props) {
+        props.stacksTo(16).craftRemainder(Items.GLASS_BOTTLE).rarity(Rarity.UNCOMMON);
         //? if >=1.21.2 {
-        return props.usingConvertsTo(Items.GLASS_BOTTLE).food(Foods.HONEY_BOTTLE, Consumables.HONEY_BOTTLE);
+        return new Item(props.usingConvertsTo(Items.GLASS_BOTTLE).food(Foods.HONEY_BOTTLE, Consumables.HONEY_BOTTLE));
         //?} else {
-        /*return props.food(Foods.HONEY_BOTTLE);
-        *///?}
-    }
-
-    private static Item.Properties potassiumFoodProperties(Item.Properties props) {
-        //? if >=1.21.2 {
-        return props.food(POTASSIUM_FOOD, POTASSIUM_CONSUMABLE);
-        //?} else {
-        /*return props.food(POTASSIUM_FOOD);
+        /*return new HoneyBottleItem(props.food(Foods.HONEY_BOTTLE));
         *///?}
     }
 
@@ -343,58 +321,35 @@ public final class ModItems {
         /*props = POTASSIUM_ARMOR_MATERIAL.humanoidProperties(props, type);
         *///?}
         //? if >=1.21.2 {
-        return new PotassiumArmorItem(potassiumFoodProperties(props));
+        return new PotassiumArmorItem(props.food(POTASSIUM_FOOD));
         //?} else {
-        /*return new PotassiumArmorItem(POTASSIUM_ARMOR_MATERIAL, type, potassiumFoodProperties(props));
+        /*return new PotassiumArmorItem(POTASSIUM_ARMOR_MATERIAL, type, props.food(POTASSIUM_FOOD));
         *///?}
     }
 
-    //? if <1.21.2 {
-    /*private static ArmorMaterial potassiumArmorMaterial1211(String texturePath) {
+    private static ArmorMaterial potassiumArmorMaterial() {
         return new ArmorMaterial(
-                Util.make(
-                        new EnumMap<>(ArmorItem.Type.class),
-                        map -> {
-                            map.put(ArmorItem.Type.BOOTS, 3);
-                            map.put(ArmorItem.Type.LEGGINGS, 6);
-                            map.put(ArmorItem.Type.CHESTPLATE, 8);
-                            map.put(ArmorItem.Type.HELMET, 3);
-                            map.put(ArmorItem.Type.BODY, 11);
-                        }),
-                12,
-                SoundEvents.ARMOR_EQUIP_DIAMOND,
-                () -> Ingredient.of(REPAIRS_POTASSIUM_ARMOR),
-                List.of(new ArmorMaterial.Layer(ResourceLocation.fromNamespaceAndPath(MusaCore.MOD_ID, texturePath))),
-                2.5F,
-                0.0F);
-    }
-
-    *///?}
-    //? if >=1.21.2 {
-    //? if >=1.21.4 {
-    private static ArmorMaterial potassiumArmorMaterial(ResourceKey<EquipmentAsset> equipmentAsset) {
-    //?} else {
-    /*private static ArmorMaterial potassiumArmorMaterial(ResourceLocation equipmentAsset) {
-    *///?}
-        return new ArmorMaterial(
+                //? if >=1.21.2 {
                 35,
-                Util.make(
-                        new EnumMap<>(ArmorType.class),
-                        map -> {
-                            map.put(ArmorType.BOOTS, 3);
-                            map.put(ArmorType.LEGGINGS, 6);
-                            map.put(ArmorType.CHESTPLATE, 8);
-                            map.put(ArmorType.HELMET, 3);
-                            map.put(ArmorType.BODY, 11);
-                        }),
+                //?}
+                Map.of(BOOTS, 3, LEGGINGS, 6, CHESTPLATE, 8, HELMET, 3, BODY, 11),
                 12,
                 SoundEvents.ARMOR_EQUIP_DIAMOND,
+                //? if <1.21.2 {
+                /*() -> Ingredient.of(REPAIRS_POTASSIUM_ARMOR),
+                List.of(new ArmorMaterial.Layer(ResourceLocation.fromNamespaceAndPath(MusaCore.MOD_ID, "potassium"))),
+                *///?}
                 2.5F,
+                //? if >=1.21.2 {
                 0.0F,
                 REPAIRS_POTASSIUM_ARMOR,
-                equipmentAsset);
+                POTASSIUM_EQUIPMENT_ASSET);
+                //?} else {
+                /*0.0F);
+                *///?}
     }
 
+    //? if >=1.21.2 {
     //? if >=1.21.4 {
     private static ResourceKey<EquipmentAsset> equipmentAsset(String path) {
     //?} else {

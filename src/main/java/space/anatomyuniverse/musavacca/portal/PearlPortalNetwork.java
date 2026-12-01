@@ -47,13 +47,8 @@ public final class PearlPortalNetwork {
         HexTeleportDirectory.Endpoint endpoint = directory.getEndpoint(portalId).orElse(null);
         boolean missing = endpoint == null;
         PearlPortalFrame.Shape shape = portalBlockEntity.getPortalShape();
-        if (missing && (!portalBlockEntity.isOriginBlock() || !hasCompleteFrame(serverLevel, shape))) {
-            portalBlockEntity.setGlyph(-1);
-            unregisterPortalBlock(portalBlockEntity);
-            return;
-        }
-        if (portalBlockEntity.isOriginBlock()) {
-            HexTeleportDirectory.Result result = directory.registerPortalEndpoint(
+        if (missing && portalBlockEntity.isOriginBlock() && hasCompleteFrame(serverLevel, shape)) {
+            directory.registerPortalEndpoint(
                     portalId,
                     portalBlockEntity.getHexColor(),
                     //? if >=1.21.11 {
@@ -62,16 +57,9 @@ public final class PearlPortalNetwork {
                     serverLevel.dimension().location(),
                     //?}
                     shape);
-            if (!result.success()) {
-                portalBlockEntity.setGlyph(-1);
-                unregisterPortalBlock(portalBlockEntity);
-                return;
-            }
-            endpoint = directory.getEndpoint(portalId).orElseThrow();
+            endpoint = directory.getEndpoint(portalId).orElse(null);
         }
-        if (endpoint.kind() != HexTeleportDirectory.Kind.PEARL_PORTAL
-                || endpoint.hexColor() != HexTeleportDirectory.normalizeHex(portalBlockEntity.getHexColor())
-                || !endpoint.ownerPos().equals(shape.minCorner())) {
+        if (!matchesTile(serverLevel, portalBlockEntity, shape, endpoint)) {
             portalBlockEntity.setGlyph(-1);
             unregisterPortalBlock(portalBlockEntity);
             return;
@@ -84,7 +72,14 @@ public final class PearlPortalNetwork {
             removeLoadedBlockKey(oldPortalId, key);
         }
         LOADED_BLOCKS_BY_PORTAL_ID.computeIfAbsent(portalId, ignored -> new HashSet<>()).add(key);
-        PORTALS_BY_ID.put(portalId, new Portal(portalId, serverLevel, portalBlockEntity.getPortalShape(), portalBlockEntity.getHexColor()));
+        PORTALS_BY_ID.put(portalId, new Portal(portalId, serverLevel, shape, portalBlockEntity.getHexColor()));
+    }
+
+    private static boolean matchesTile(ServerLevel level, PearlPortalBlockEntity tile, PearlPortalFrame.Shape shape,
+            @Nullable HexTeleportDirectory.Endpoint endpoint) {
+        return endpoint != null && endpoint.kind() == HexTeleportDirectory.Kind.PEARL_PORTAL
+                && endpoint.isAt(level, shape.minCorner()) && shape.contains(tile.getBlockPos())
+                && endpoint.hexColor() == HexTeleportDirectory.normalizeHex(tile.getHexColor());
     }
 
     private static boolean hasCompleteFrame(ServerLevel level, PearlPortalFrame.Shape shape) {
@@ -130,12 +125,11 @@ public final class PearlPortalNetwork {
         LOADED_BLOCKS_BY_PORTAL_ID.clear();
     }
 
-    public static boolean isDestroyingPortal() {
-        return DESTROYING.get();
-    }
-
-    public static void destroyPortal(ServerLevel level, UUID portalId) {
-        if (portalId == null || DESTROYING.get()) return;
+    public static void destroyPortal(ServerLevel level, PearlPortalBlockEntity tile) {
+        if (DESTROYING.get() || !tile.isValidPortalTile()) return;
+        UUID portalId = tile.getPortalId();
+        var endpoint = HexTeleportDirectory.get(level.getServer()).getEndpoint(portalId).orElse(null);
+        if (!matchesTile(level, tile, tile.getPortalShape(), endpoint)) return;
         DESTROYING.set(true);
         try {
             removePortal(level, portalId);
@@ -158,7 +152,7 @@ public final class PearlPortalNetwork {
     public static Portal findSourcePortal(ServerLevel level, BlockPos entryPos) {
         if (level.getBlockEntity(entryPos) instanceof PearlPortalBlockEntity portalBlockEntity && portalBlockEntity.isValidPortalTile()) {
             registerPortalBlock(portalBlockEntity);
-            return fromBlockEntity(level, portalBlockEntity);
+            return getLoadedPortalAt(level, entryPos).orElse(null);
         }
         Portal loadedPortal = getLoadedPortalAt(level, entryPos).orElse(null);
         if (loadedPortal != null) return loadedPortal;
@@ -172,7 +166,7 @@ public final class PearlPortalNetwork {
         PearlPortalBlockEntity foundTile = findAnyValidPortalTile(level, shape);
         if (foundTile == null) return null;
         registerPortalBlock(foundTile);
-        return fromBlockEntity(level, foundTile);
+        return getLoadedPortalAt(level, foundTile.getBlockPos()).filter(portal -> portal.shape().contains(entryPos)).orElse(null);
     }
 
     @Nullable
@@ -185,10 +179,6 @@ public final class PearlPortalNetwork {
             }
         });
         return found[0];
-    }
-
-    private static Portal fromBlockEntity(ServerLevel level, PearlPortalBlockEntity portalBlockEntity) {
-        return new Portal(portalBlockEntity.getPortalId(), level, portalBlockEntity.getPortalShape(), portalBlockEntity.getHexColor());
     }
 
     private static void removeLoadedPortal(UUID portalId) {

@@ -3,6 +3,7 @@ package space.anatomyuniverse.musavacca.gui.menu;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
@@ -10,7 +11,10 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
 import space.anatomyuniverse.musavacca.MusaMessages;
+import space.anatomyuniverse.musavacca.block.custom.VocoTableBlock;
+import space.anatomyuniverse.musavacca.block.entity.custom.VocoTableBlockEntity;
 import space.anatomyuniverse.musavacca.economy.EconomyConfig;
 import space.anatomyuniverse.musavacca.economy.TeleportEconomy;
 import space.anatomyuniverse.musavacca.gui.ModMenuRegistries;
@@ -30,6 +34,7 @@ public class VocoDialerMenu extends AbstractContainerMenu {
     public static final int BUTTON_CHOICE_0 = 101;
     public static final int BUTTON_CHOICE_1 = 102;
     public static final UUID NO_SELECTION = new UUID(0L, 0L);
+    @Nullable private final VocoTableBlockEntity table;
     private final int[] nibbles = new int[6];
     private int cursor = 0;
     private int requestSequence = 0;
@@ -49,7 +54,16 @@ public class VocoDialerMenu extends AbstractContainerMenu {
     }
 
     protected VocoDialerMenu(MenuType<?> menuType, int containerId) {
+        this(menuType, containerId, null);
+    }
+
+    public VocoDialerMenu(int containerId, VocoTableBlockEntity table) {
+        this(ModMenuRegistries.VOCO_DIALER_MENU.get(), containerId, table);
+    }
+
+    private VocoDialerMenu(MenuType<?> menuType, int containerId, @Nullable VocoTableBlockEntity table) {
         super(menuType, containerId);
+        this.table = table;
     }
 
     public static void open(ServerPlayer player) {
@@ -61,6 +75,7 @@ public class VocoDialerMenu extends AbstractContainerMenu {
 
     @Override
     public boolean clickMenuButton(Player player, int id) {
+        if (!this.stillValid(player)) return false;
         boolean handled = this.handleButton(player, id);
         if (handled && player.level().isClientSide()) this.requestSequence++;
         if (handled && player instanceof ServerPlayer serverPlayer && serverPlayer.containerMenu == this) {
@@ -97,7 +112,8 @@ public class VocoDialerMenu extends AbstractContainerMenu {
 
     @Override
     public boolean stillValid(Player player) {
-        return true;
+        return this.table == null || this.table.getLevel() == player.level()
+                && Container.stillValidBlockEntity(this.table, player) && this.table.getBlockState().getValue(VocoTableBlock.ROTARY_DIALERS);
     }
 
     public static boolean isKnownButton(int id) {

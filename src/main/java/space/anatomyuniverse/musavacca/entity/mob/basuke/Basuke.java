@@ -33,9 +33,12 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import space.anatomyuniverse.musavacca.basuke.eating.VocoTableEatingLogic.Action;
 import space.anatomyuniverse.musavacca.basuke.eating.VocoTableEatingLogic;
 import space.anatomyuniverse.musavacca.block.ModBlocks;
+import space.anatomyuniverse.musavacca.block.custom.VocoTableBlock;
+import space.anatomyuniverse.musavacca.block.entity.custom.VocoTableBlockEntity;
 
 import java.util.EnumSet;
 //? if <1.21.6 {
@@ -56,8 +59,7 @@ public class Basuke extends Allay {
     public static final int EATING_CHEW_BEAT_TICKS = 4;
     public static final int MAX_EATING_TICKS = 20 * 60;
     private BlockPos vocoTablePos;
-    private int eatingTicks;
-    private int eatingTotalTicks;
+    @Nullable private Action eatingAction;
 
     public Basuke(EntityType<? extends Basuke> type, Level level) {
         super(type, level);
@@ -92,8 +94,16 @@ public class Basuke extends Allay {
         return this.vocoTablePos != null && this.vocoTablePos.equals(pos);
     }
 
+    @Nullable
     public BlockPos getVocoTablePos() {
         return this.vocoTablePos;
+    }
+
+    @Nullable
+    public VocoTableBlockEntity getActiveVocoTable(ServerLevel level) {
+        if (vocoTablePos == null || !(level.getBlockEntity(vocoTablePos) instanceof VocoTableBlockEntity table)) return null;
+        var state = table.getBlockState();
+        return state.getBlock() instanceof VocoTableBlock && state.getValue(VocoTableBlock.ROTARY_DIALERS) ? table : null;
     }
 
     public int getBasukeEatingTicks() {
@@ -111,14 +121,6 @@ public class Basuke extends Allay {
         InteractionResult result = super.mobInteract(player, hand);
         VocoTableEatingLogic.afterItemInteraction(this, player, wasHoldingNothing);
         return result;
-    }
-
-    private void setBasukeEatingTicks(int ticks) {
-        this.entityData.set(DATA_EATING_TICKS, Mth.clamp(ticks, 0, MAX_EATING_TICKS));
-    }
-
-    private void setBasukeEatingTotalTicks(int ticks) {
-        this.entityData.set(DATA_EATING_TOTAL_TICKS, Mth.clamp(ticks, 0, MAX_EATING_TICKS));
     }
 
     @Override
@@ -166,15 +168,14 @@ public class Basuke extends Allay {
     @Override
     public void tick() {
         super.tick();
-        if (this.level().isClientSide() || !this.isBoundToVocoTable()) return;
-        if (!(this.level() instanceof ServerLevel serverLevel)) return;
+        if (!(this.level() instanceof ServerLevel serverLevel) || this.vocoTablePos == null) return;
         if (!serverLevel.getBlockState(this.vocoTablePos).is(ModBlocks.VOCO_TABLE.get())) {
             this.discard();
             return;
         }
         AABB allowed = this.getAllowedArea();
         Vec3 pos = this.position();
-        if (!allowed.contains(pos.x, pos.y, pos.z)) {
+        if (!allowed.contains(pos)) {
             this.confineTo(allowed, pos);
         }
         this.tickHeldItemEating(serverLevel);
@@ -182,54 +183,36 @@ public class Basuke extends Allay {
 
     private void tickHeldItemEating(@NotNull ServerLevel level) {
         ItemStack held = this.getMainHandItem();
-        if (held.isEmpty()) {
-            this.stopEatingHeldItem();
-            return;
-        }
-        Action action = VocoTableEatingLogic.findActiveAction(this, level, held);
+        Action action = held.isEmpty() ? null : VocoTableEatingLogic.findActiveAction(this, level, held);
         if (action == null) {
-            this.stopEatingHeldItem();
+            if (getBasukeEatingTotalTicks() != 0) stopEatingHeldItem();
             return;
         }
-        int actionEatingTime = Mth.clamp(action.eatingTimeTicks(), 1, MAX_EATING_TICKS);
-        if (this.eatingTicks <= 0 || this.eatingTotalTicks != actionEatingTime) {
-            this.startEatingHeldItem(actionEatingTime);
-            return;
-        }
-        this.eatingTicks--;
-        this.setBasukeEatingTicks(this.eatingTicks);
-        int elapsedEatingTicks = this.eatingTotalTicks - this.eatingTicks;
-        float eatingProgress = Mth.clamp(elapsedEatingTicks / (float) Math.max(1, this.eatingTotalTicks), 0.0F, 1.0F);
-        ItemStack particleStack = held.copyWithCount(1);
-        if (isChewBeat(elapsedEatingTicks)) {
-            this.spawnEatingItemParticles(level, particleStack, particleCountForProgress(eatingProgress));
-            this.playChewBeatSound(level, elapsedEatingTicks, eatingProgress);
-        }
-        if (this.eatingTicks <= 0) {
-            this.finishEatingHeldItem(level, held, particleStack, action);
-        }
-    }
 
-    private void startEatingHeldItem(int totalTicks) {
-        this.eatingTotalTicks = Mth.clamp(totalTicks, 1, MAX_EATING_TICKS);
-        this.eatingTicks = this.eatingTotalTicks;
-        this.setBasukeEatingTotalTicks(this.eatingTotalTicks);
-        this.setBasukeEatingTicks(this.eatingTicks);
+        int duration = Mth.clamp(action.eatingTimeTicks(), 1, MAX_EATING_TICKS);
+        int remaining = getBasukeEatingTicks();
+        if (remaining <= 0 || !action.sameAs(this.eatingAction) || getBasukeEatingTotalTicks() != duration) {
+            this.eatingAction = action;
+            entityData.set(DATA_EATING_TOTAL_TICKS, duration);
+            entityData.set(DATA_EATING_TICKS, duration);
+            return;
+        }
+
+        remaining--;
+        entityData.set(DATA_EATING_TICKS, remaining);
+        int elapsed = duration - remaining;
+        if (elapsed % EATING_CHEW_BEAT_TICKS == 0) {
+            float progress = (float) elapsed / duration;
+            spawnEatingItemParticles(level, held.copyWithCount(1), particleCountForProgress(progress));
+            playChewBeatSound(level, elapsed, progress);
+        }
+        if (remaining == 0) finishEatingHeldItem(level, held, action);
     }
 
     private void stopEatingHeldItem() {
-        this.eatingTicks = 0;
-        this.eatingTotalTicks = 0;
-        if (this.getBasukeEatingTicks() != 0) {
-            this.setBasukeEatingTicks(0);
-        }
-        if (this.getBasukeEatingTotalTicks() != 0) {
-            this.setBasukeEatingTotalTicks(0);
-        }
-    }
-
-    private static boolean isChewBeat(int elapsedEatingTicks) {
-        return elapsedEatingTicks > 0 && elapsedEatingTicks % EATING_CHEW_BEAT_TICKS == 0;
+        this.eatingAction = null;
+        entityData.set(DATA_EATING_TICKS, 0);
+        entityData.set(DATA_EATING_TOTAL_TICKS, 0);
     }
 
     private static int particleCountForProgress(float eatingProgress) {
@@ -238,8 +221,7 @@ public class Basuke extends Allay {
         return 3;
     }
 
-    private void playChewBeatSound(@NotNull ServerLevel level, int elapsedEatingTicks, float eatingProgress) {
-        float progress = Mth.clamp(eatingProgress, 0.0F, 1.0F);
+    private void playChewBeatSound(@NotNull ServerLevel level, int elapsedEatingTicks, float progress) {
         float beatIndex = elapsedEatingTicks / (float) EATING_CHEW_BEAT_TICKS;
         float beatTone = Mth.sin(beatIndex * 1.35F) * 0.025F;
         float volume = Mth.lerp(progress, 0.18F, 0.34F);
@@ -248,9 +230,9 @@ public class Basuke extends Allay {
     }
 
     private void finishEatingHeldItem(
-            @NotNull ServerLevel level, @NotNull ItemStack held, @NotNull ItemStack particleStack, @NotNull Action action) {
-        boolean completed = action.complete(this, level, held);
-        if (completed) {
+            @NotNull ServerLevel level, @NotNull ItemStack held, @NotNull Action action) {
+        ItemStack particleStack = held.copyWithCount(1);
+        if (action.complete(this, level, held)) {
             this.spawnEatingItemParticles(level, particleStack, 8);
             this.playBasukeSound(level, SoundEvents.PLAYER_BURP, 0.30F, 1.58F);
         }
@@ -382,7 +364,7 @@ public class Basuke extends Allay {
         public void tick() {
             if (!this.basuke.isBoundToVocoTable()) return;
             AABB bounds = this.basuke.getAllowedArea();
-            if (!bounds.contains(this.targetPos.x, this.targetPos.y, this.targetPos.z)
+            if (!bounds.contains(this.targetPos)
                     || this.retargetIn-- <= 0
                     || this.basuke.distanceToSqr(this.targetPos.x, this.targetPos.y, this.targetPos.z) < 0.01D) {
                 this.pickNewTarget();

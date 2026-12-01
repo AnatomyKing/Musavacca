@@ -143,12 +143,16 @@ public final class VocoTableCandleLogic {
         if (corner == null) return false;
         var candle = table.candle(corner);
         Vec3 drop = VocoTableCandleVoxelShapes.dropPosition(level, pos, corner, candle);
-        table.setCandle(corner, candle.removeOne());
         if (!player.getAbilities().instabuild) {
             ItemEntity item = new ItemEntity(level, drop.x, drop.y, drop.z, candle.item().copyWithCount(1));
             item.setDefaultPickUpDelay();
-            level.addFreshEntity(item);
+            if (!level.addFreshEntity(item)) return true;
+            if (!item.isAlive() || level.getBlockEntity(pos) != table || table.candle(corner) != candle) {
+                item.discard();
+                return true;
+            }
         }
+        table.setCandle(corner, candle.removeOne());
         SoundType sound = candle.state().getSoundType();
         level.playSound(
                 null,

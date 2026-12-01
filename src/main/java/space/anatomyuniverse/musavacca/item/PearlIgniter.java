@@ -112,24 +112,24 @@ public final class PearlIgniter {
         }
     }
 
-    public static InteractionResult tryPickBlockColor(ItemStack stack, Player player, BlockHitResult hit) {
-        if (player == null || !player.isShiftKeyDown()) return InteractionResult.PASS;
+    public static int getTargetHex(Player player, BlockHitResult hit) {
         Level level = player.level();
         BlockPos pos = hit.getBlockPos();
         var blockEntity = level.getBlockEntity(pos);
-        int hexColor;
         if (blockEntity instanceof VocoTableBlockEntity table) {
             var receptor = VocoTableCandleLogic.detectExistingCandleHit(level, pos, hit, player);
             if (receptor == null) receptor = VocoTableHitboxes.receptorAt(pos, hit);
-            if (receptor == null) return InteractionResult.PASS;
-            hexColor = table.getCornerHexColor(receptor);
-        } else {
-            hexColor = MusavaccaTints.blockEntityHexColor(blockEntity);
+            return receptor == null ? MusavaccaTints.NO_TINT : table.getCornerHexColor(receptor);
         }
+        return MusavaccaTints.blockEntityHexColor(blockEntity);
+    }
+
+    public static InteractionResult tryPickBlockColor(ItemStack stack, Player player, BlockHitResult hit) {
+        if (player == null || !player.isShiftKeyDown()) return InteractionResult.PASS;
+        int hexColor = getTargetHex(player, hit);
         if (!MusavaccaTints.hasTint(hexColor)) return InteractionResult.PASS;
-        if (!level.isClientSide()) {
-            stack.set(ModDataComponents.HEX_COLOR.get(), hexColor);
-        }
+        Level level = player.level();
+        if (!level.isClientSide()) stack.set(ModDataComponents.HEX_COLOR.get(), hexColor);
         return successResult(level);
     }
 

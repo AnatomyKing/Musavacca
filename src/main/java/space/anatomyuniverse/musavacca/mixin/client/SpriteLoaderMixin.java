@@ -48,13 +48,8 @@ public abstract class SpriteLoaderMixin {
             @Local(argsOnly = true) ResourceManager resources) {
         boolean terrain = this.location.equals(TextureAtlas.LOCATION_BLOCKS);
         if (!terrain && !this.location.equals(TextureAtlas.LOCATION_PARTICLES)) return original.call(future, stitch);
-        return original.call(
-                future,
-                (Function<List<SpriteContents>, SpriteLoader.Preparations>)
-                        sprites -> {
-                            var prepared = stitch.apply(TintSpriteSources.prepare(sprites, resources, terrain));
-                            TintSpriteSources.link(prepared.regions());
-                            return prepared;
-                        });
+        Function<List<SpriteContents>, SpriteLoader.Preparations> prepare =
+                sprites -> TintSpriteSources.stitch(sprites, resources, terrain, stitch);
+        return original.call(future, prepare);
     }
 }

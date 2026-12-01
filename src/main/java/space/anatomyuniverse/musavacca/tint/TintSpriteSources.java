@@ -2,23 +2,26 @@ package space.anatomyuniverse.musavacca.tint;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.mojang.logging.LogUtils;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.renderer.texture.SpriteContents;
+import net.minecraft.client.renderer.texture.SpriteLoader;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-import org.jetbrains.annotations.Nullable;
-import space.anatomyuniverse.musavacca.render.BlockTint;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.util.GsonHelper;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import org.jetbrains.annotations.Nullable;
+import space.anatomyuniverse.musavacca.MusaCore;
+import space.anatomyuniverse.musavacca.render.BlockTint;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.List;
+import java.util.Collection;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 //? if >=1.21.11 {
 /*import net.minecraft.resources.Identifier;
@@ -35,7 +38,7 @@ public final class TintSpriteSources {
         this.resources = resources;
     }
 
-    static Set<String> flames(ResourceManager resources) {
+    private static Set<String> flames(ResourceManager resources) {
         TintSpriteSources sources = new TintSpriteSources(resources);
         for (var block : BuiltInRegistries.BLOCK) {
             if (!(block.getStateDefinition().getProperty("lit") instanceof BooleanProperty)) continue;
@@ -43,25 +46,35 @@ public final class TintSpriteSources {
             sources.block(id.toString());
         }
         sources.textures.addAll(additions(resources, "flame_textures"));
-        return Set.copyOf(sources.textures);
+        return sources.textures;
     }
 
-    static Set<String> particles(ResourceManager resources) {
+    private static Set<String> particles(ResourceManager resources, @Nullable List<List<String>> groups) {
         Set<String> types = additions(resources, "particle_types");
         Set<String> textures = new HashSet<>();
         for (var entry : resources.listResources("particles", id -> id.getPath().endsWith(".json")).entrySet()) {
             var id = entry.getKey();
             String path = id.getPath().substring("particles/".length(), id.getPath().length() - ".json".length());
-            if (!flameParticle(path) && !types.contains(id.getNamespace() + ":" + path)) continue;
+            boolean glyph = id.getNamespace().equals(MusaCore.MOD_ID) && (path.equals("pearl_g")
+                    || path.equals("pearl_2") || path.equals("pearl_h") || path.equals("pearl_c"));
+            boolean selected = glyph || flameParticle(path) || types.contains(id.getNamespace() + ":" + path);
+            if (!selected && groups == null) continue;
             try (var reader = entry.getValue().openAsReader()) {
                 var frames = GsonHelper.parse(reader).getAsJsonArray("textures");
                 if (frames == null) continue;
-                for (JsonElement frame : frames) addTexture(frame, textures);
+                if (groups != null && frames.size() > 1) {
+                    List<String> names = new ArrayList<>(frames.size());
+                    for (JsonElement frame : frames) addTexture(frame, names);
+                    groups.add(names);
+                    if (selected) textures.addAll(names);
+                } else if (selected) {
+                    for (JsonElement frame : frames) addTexture(frame, textures);
+                }
             } catch (IOException | RuntimeException exception) {
-                LogUtils.getLogger().warn("Cannot read pearl flame textures from {}", id, exception);
+                MusaCore.LOGGER.warn("Cannot read pearl particle textures from {}", id, exception);
             }
         }
-        return Set.copyOf(textures);
+        return textures;
     }
 
     private static boolean flameParticle(String path) {
@@ -98,7 +111,7 @@ public final class TintSpriteSources {
             try (var reader = resource.openAsReader()) {
                 dependencies(GsonHelper.parse(reader));
             } catch (IOException | RuntimeException exception) {
-                LogUtils.getLogger().warn("Cannot discover pearl tint textures in {}", file, exception);
+                MusaCore.LOGGER.warn("Cannot discover pearl tint textures in {}", file, exception);
             }
         }
     }
@@ -112,7 +125,7 @@ public final class TintSpriteSources {
         try (var reader = resource.get().openAsReader()) {
             return GsonHelper.parse(reader);
         } catch (IOException | RuntimeException exception) {
-            LogUtils.getLogger().warn("Cannot discover pearl tint textures in {}", file, exception);
+            MusaCore.LOGGER.warn("Cannot discover pearl tint textures in {}", file, exception);
             return new JsonObject();
         }
     }
@@ -125,13 +138,13 @@ public final class TintSpriteSources {
                 if (values == null) continue;
                 for (JsonElement value : values) addTexture(value, result);
             } catch (IOException | RuntimeException exception) {
-                LogUtils.getLogger().warn("Cannot read pearl tint sources from {}", entry.getKey(), exception);
+                MusaCore.LOGGER.warn("Cannot read pearl tint sources from {}", entry.getKey(), exception);
             }
         }
         return result;
     }
 
-    private static void addTexture(JsonElement value, Set<String> textures) {
+    private static void addTexture(JsonElement value, Collection<String> textures) {
         if (value.isJsonObject()) {
             JsonElement sprite = value.getAsJsonObject().get("sprite");
             if (sprite != null) addTexture(sprite, textures);
@@ -153,10 +166,11 @@ public final class TintSpriteSources {
     //?}
     }
 
-    private static boolean uses(boolean dynamic) {
+    private static boolean uses(boolean dynamic, boolean terrain) {
         return PearlTintProfiles.PEARL_CANDLE.dynamic() == dynamic
                 || PearlTintProfiles.PEARL_CANDLE_CAKE.dynamic() == dynamic
-                || PearlTintProfiles.PEARL_CAMPFIRE.dynamic() == dynamic;
+                || PearlTintProfiles.PEARL_CAMPFIRE.dynamic() == dynamic
+                || (!terrain && PearlTintProfiles.PORTAL_GLYPH.dynamic() == dynamic);
     }
 
     @Nullable
@@ -168,19 +182,31 @@ public final class TintSpriteSources {
         return data != null && data.masks != null ? data : null;
     }
 
-    public static List<SpriteContents> prepare(List<SpriteContents> sprites, ResourceManager resources, boolean terrain) {
-        var names = terrain ? flames(resources) : particles(resources);
-        var selected = sprites.stream().filter(sprite -> names.contains(sprite.name().toString())
-                && (!terrain || BlockTint.isFlame(sprite))).toList();
-        if (selected.isEmpty()) return sprites;
-        if (!terrain && uses(false)) SpriteTint.groupFrames(selected, resources);
+    public static SpriteLoader.Preparations stitch(List<SpriteContents> sprites, ResourceManager resources, boolean terrain,
+                                                  Function<List<SpriteContents>, SpriteLoader.Preparations> stitch) {
+        boolean procedural = uses(false, terrain);
+        boolean dynamic = uses(true, terrain);
+        List<List<String>> groups = !terrain && procedural ? new ArrayList<>() : null;
+        var names = terrain ? flames(resources) : particles(resources, groups);
+        var selected = sprites.stream().filter(sprite -> (!terrain || BlockTint.isFlame(sprite))
+                && names.contains(sprite.name().toString())).toList();
+        if (selected.isEmpty()) return stitch.apply(sprites);
+        Map<String, SpriteTint.Family> families = groups == null ? Map.of() : SpriteTint.groupFrames(selected, groups);
+
         List<SpriteContents> result = new ArrayList<>(sprites);
-        boolean procedural = uses(false), dynamic = uses(true);
         for (SpriteContents sprite : selected) {
-            if (procedural) generate(SpriteTint.data(sprite, false), false, result);
-            if (dynamic) generate(SpriteTint.data(sprite, true), true, result);
+            if (procedural) generate(SpriteTint.data(sprite, false, families.get(sprite.name().toString())), false, result);
+            if (dynamic) generate(SpriteTint.data(sprite, true, null), true, result);
         }
-        return result;
+
+        var prepared = stitch.apply(result);
+        for (SpriteContents sprite : selected) {
+            var variants = ((SpriteTint.Source) sprite).musavacca$tints();
+            if (variants == null) continue;
+            link(variants.procedural(), false, prepared.regions());
+            link(variants.dynamic(), true, prepared.regions());
+        }
+        return prepared;
     }
 
     private static void generate(@Nullable SpriteTint.Data data, boolean dynamic, List<SpriteContents> result) {
@@ -206,22 +232,6 @@ public final class TintSpriteSources {
             }
         } finally {
             for (NativeImage mask : masks) if (mask != null) mask.close();
-        }
-    }
-
-    public static void link(Map<
-            //? if >=1.21.11 {
-            /*Identifier,
-            *///?} else {
-            ResourceLocation,
-            //?}
-            TextureAtlasSprite> sprites) {
-        for (TextureAtlasSprite sprite : sprites.values()) {
-            if (!((Object) sprite.contents() instanceof SpriteTint.Source source)) continue;
-            SpriteTint.Variants variants = source.musavacca$tints();
-            if (variants == null) continue;
-            link(variants.procedural(), false, sprites);
-            link(variants.dynamic(), true, sprites);
         }
     }
 

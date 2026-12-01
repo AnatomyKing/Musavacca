@@ -2,7 +2,6 @@ package space.anatomyuniverse.musavacca;
 
 import com.mojang.logging.LogUtils;
 import net.neoforged.api.distmarker.Dist;
-import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
@@ -12,8 +11,6 @@ import space.anatomyuniverse.musavacca.bar.ModAttachments;
 import space.anatomyuniverse.musavacca.bar.balance.BalanceEvents;
 import space.anatomyuniverse.musavacca.bar.hunger.BonusHungerEvents;
 import space.anatomyuniverse.musavacca.block.ModBlocks;
-import space.anatomyuniverse.musavacca.block.custom.logic.VocoDustInputs;
-import space.anatomyuniverse.musavacca.block.custom.logic.VocoDustReturn;
 import space.anatomyuniverse.musavacca.block.custom.logic.VocoDustRide;
 import space.anatomyuniverse.musavacca.block.custom.logic.VocoTableItemDisplayLogic;
 import space.anatomyuniverse.musavacca.block.entity.ModBlockEntities;
@@ -80,14 +77,9 @@ public final class MusaCore {
         NeoForge.EVENT_BUS.register(MusaSavedData.class);
         NeoForge.EVENT_BUS.register(BananaCowBlessingEvents.class);
         NeoForge.EVENT_BUS.register(VocoCallerNetwork.class);
+        VocoDustRide.register();
         NeoForge.EVENT_BUS.register(PearlIgniterEvents.class);
         NeoForge.EVENT_BUS.addListener(VocoTableItemDisplayLogic::onRightClickBlock);
-        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, VocoDustInputs::onUseBlock);
-        NeoForge.EVENT_BUS.addListener(VocoDustRide::onPlayerTick);
-        NeoForge.EVENT_BUS.addListener(VocoDustReturn::onLogin);
-        NeoForge.EVENT_BUS.addListener(VocoDustRide::onLogout);
-        NeoForge.EVENT_BUS.addListener(VocoDustRide::onClone);
-        NeoForge.EVENT_BUS.addListener(VocoDustRide::onServerStopping);
 
         //? if >=1.21.9 {
         /*if (FMLEnvironment.getDist() == Dist.CLIENT) {

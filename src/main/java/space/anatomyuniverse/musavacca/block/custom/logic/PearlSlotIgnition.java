@@ -21,11 +21,17 @@ import space.anatomyuniverse.musavacca.bar.balance.BalanceApi;
 import space.anatomyuniverse.musavacca.item.ModItems;
 
 import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 
 public final class PearlSlotIgnition {
     public static final int UPDATE_FLAGS = Block.UPDATE_ALL | Block.UPDATE_IMMEDIATE;
     public static final int DEFAULT_BALANCE_COST = 1;
+
+    private static final Set<Refund> REFUNDS = ConcurrentHashMap.newKeySet();
+
+    private record Refund(Level level, BlockPos pos, BooleanProperty property) {}
 
     private PearlSlotIgnition() {}
 
@@ -84,14 +90,10 @@ public final class PearlSlotIgnition {
             return useBananaPearl(stack, offHand, hand, state, level, pos, player, slot, reserve, rollback);
         }
         if (stack.is(Items.SHEARS)) {
-            if (!level.isClientSide()) {
-                if (isLit(state, slot)) {
-                    shearPearl(stack, state, level, pos, player, hand, slot);
-                } else {
-                    igniteFromBalance(state, level, pos, player, slot, reserve, rollback);
-                }
-            }
-            return InteractionResult.SUCCESS;
+            boolean changed = isLit(state, slot)
+                    ? shearPearl(stack, state, level, pos, player, hand, slot)
+                    : igniteFromBalance(state, level, pos, player, slot, reserve, rollback);
+            return changed ? InteractionResult.SUCCESS : InteractionResult.FAIL;
         }
         return InteractionResult.PASS;
     }
@@ -108,16 +110,10 @@ public final class PearlSlotIgnition {
             BooleanSupplier reserve,
             Runnable rollback) {
         if (!isLit(state, slot)) {
-            if (!level.isClientSide()) {
-                igniteFromPearl(pearl, state, level, pos, player, slot, reserve, rollback);
-            }
-            return InteractionResult.SUCCESS;
+            return igniteFromPearl(pearl, state, level, pos, player, slot, reserve, rollback) ? InteractionResult.SUCCESS : InteractionResult.FAIL;
         }
         if (hand == InteractionHand.MAIN_HAND && offHand.is(Items.SHEARS)) {
-            if (!level.isClientSide()) {
-                shearPearl(offHand, state, level, pos, player, InteractionHand.OFF_HAND, slot);
-            }
-            return InteractionResult.SUCCESS;
+            return shearPearl(offHand, state, level, pos, player, InteractionHand.OFF_HAND, slot) ? InteractionResult.SUCCESS : InteractionResult.FAIL;
         }
         return InteractionResult.PASS;
     }
@@ -134,7 +130,7 @@ public final class PearlSlotIgnition {
     public static boolean igniteFromBalance(
             BlockState state, Level level, BlockPos pos, Player player, Slot slot, BooleanSupplier reserve, Runnable rollback) {
         validateState(state, slot);
-        if (isLit(state, slot)) return false;
+        if (!canIgnite(state, level, pos, slot)) return false;
         if (level.isClientSide()) return true;
         if (!(player instanceof ServerPlayer serverPlayer)) return false;
         if (!BalanceApi.hasBalance(serverPlayer, slot.balanceCost())) {
@@ -163,7 +159,7 @@ public final class PearlSlotIgnition {
             ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, Slot slot,
             BooleanSupplier reserve, Runnable rollback) {
         validateState(state, slot);
-        if (!stack.is(ModItems.BANANA_PEARL.get()) || isLit(state, slot)) {
+        if (!stack.is(ModItems.BANANA_PEARL.get()) || !canIgnite(state, level, pos, slot)) {
             return false;
         }
         if (level.isClientSide()) return true;
@@ -185,14 +181,9 @@ public final class PearlSlotIgnition {
         if (level.isClientSide()) return true;
         BooleanProperty linkedProperty = slot.linkedProperty();
         boolean wasLinked = linkedProperty != null && state.getValue(linkedProperty);
-        BlockState newState = state.setValue(slot.litProperty(), false);
-        if (linkedProperty != null) {
-            newState = newState.setValue(linkedProperty, false);
-        }
-        if (!setReceptorState(level, pos, newState)) return false;
+        if (!unchargeAndRefund(state, level, pos, slot)) return false;
         playPortalStateChangeSound(level, pos, wasLinked, false);
         playShearEffects(level, pos, slot);
-        popBananaPearl(level, pos, slot);
         damageItem(shears, player, hand);
         return true;
     }
@@ -200,21 +191,41 @@ public final class PearlSlotIgnition {
     public static boolean unchargeAndRefund(BlockState state, Level level, BlockPos pos, Slot slot) {
         validateState(state, slot);
         if (level.isClientSide() || !isLit(state, slot)) return false;
+        if (level.getBlockState(pos) != state) return false;
         BlockState uncharged = state.setValue(slot.litProperty(), false);
         if (slot.linkedProperty() != null) uncharged = uncharged.setValue(slot.linkedProperty(), false);
-        if (!setReceptorState(level, pos, uncharged)) return false;
-        popBananaPearl(level, pos, slot);
-        return true;
+        Refund refund = new Refund(level, pos.immutable(), slot.litProperty());
+        if (!REFUNDS.add(refund)) return false;
+        try {
+            var receptor = level.getBlockEntity(pos);
+            Vec3 popPos = slot.pearlPopPosition(pos);
+            ItemEntity pearl = new ItemEntity(level, popPos.x, popPos.y, popPos.z, new ItemStack(ModItems.BANANA_PEARL.get()));
+            pearl.setDeltaMovement(slot.pearlPopMotion());
+            if (!level.addFreshEntity(pearl)) return false;
+            boolean released = false;
+            try {
+                if (!pearl.isAlive() || level.getBlockState(pos) != state || level.getBlockEntity(pos) != receptor) return false;
+                if (!level.setBlock(pos, uncharged, UPDATE_FLAGS)) return false;
+                BlockState current = level.getBlockState(pos);
+                released = !current.is(state.getBlock()) || level.getBlockEntity(pos) != receptor || !current.getValue(slot.litProperty());
+                return released;
+            } finally {
+                if (!released) pearl.discard();
+            }
+        } finally {
+            REFUNDS.remove(refund);
+        }
+    }
+
+    private static boolean canIgnite(BlockState state, Level level, BlockPos pos, Slot slot) {
+        return !isLit(state, slot) && (level.isClientSide()
+                || level.getBlockState(pos) == state && !REFUNDS.contains(new Refund(level, pos, slot.litProperty())));
     }
 
     private static boolean ignite(BlockState state, Level level, BlockPos pos, Slot slot) {
-        if (!setReceptorState(level, pos, state.setValue(slot.litProperty(), true))) return false;
+        if (level.getBlockState(pos) != state || !level.setBlock(pos, state.setValue(slot.litProperty(), true), UPDATE_FLAGS)) return false;
         level.playSound(null, pos, SoundEvents.RESPAWN_ANCHOR_CHARGE, SoundSource.BLOCKS, 0.65F, 1.54F);
         return true;
-    }
-
-    private static boolean setReceptorState(Level level, BlockPos pos, BlockState state) {
-        return level.setBlock(pos, state, UPDATE_FLAGS);
     }
 
     public static void playPortalStateChangeSound(Level level, BlockPos pos, boolean wasPortal, boolean portal) {
@@ -228,14 +239,6 @@ public final class PearlSlotIgnition {
         Vec3 popPos = slot.pearlPopPosition(pos);
         level.playSound(null, popPos.x, popPos.y, popPos.z, SoundEvents.SHEEP_SHEAR, SoundSource.BLOCKS, 1.0F, 1.0F);
         level.playSound(null, popPos.x, popPos.y, popPos.z, SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.BLOCKS, 1.0F, 1.0F);
-    }
-
-    private static void popBananaPearl(Level level, BlockPos pos, Slot slot) {
-        if (level.isClientSide()) return;
-        Vec3 popPos = slot.pearlPopPosition(pos);
-        ItemEntity item = new ItemEntity(level, popPos.x, popPos.y, popPos.z, new ItemStack(ModItems.BANANA_PEARL.get()));
-        item.setDeltaMovement(slot.pearlPopMotion());
-        level.addFreshEntity(item);
     }
 
     private static void damageItem(ItemStack stack, Player player, InteractionHand hand) {
