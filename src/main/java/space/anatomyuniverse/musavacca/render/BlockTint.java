@@ -88,11 +88,6 @@ public final class BlockTint {
         this.cornerColors = cornerColors;
     }
 
-    @Nullable
-    private static BlockTint of(int hex, Settings settings, Predicate<TextureAtlasSprite> filter) {
-        return MusavaccaTints.hasTint(hex) ? new BlockTint(hex, settings, filter, Geometry.MODEL, null) : null;
-    }
-
     public static boolean isPortal(SpriteContents sprite) {
         return sprite.name().getNamespace().equals(MusaCore.MOD_ID) && switch (sprite.name().getPath()) {
             case "block/pearl_portal", "block/pearl_portal/pearl_portal" -> true;
@@ -234,7 +229,13 @@ public final class BlockTint {
             return new BlockTint(hex, PearlTintProfiles.PORTAL_BLOCK, PORTAL, Geometry.MODEL, null);
         if (state.is(ModBlocks.PEARL_FIRE.get()))
             return new BlockTint(hex, PearlTintProfiles.FIRE_BLOCK, FIRE, Geometry.MODEL, null);
-        return PearlFlameConversion.value(state, "lit") ? of(hex, PearlTintProfiles.forFlame(state), FLAME) : null;
+        return MusavaccaTints.hasTint(hex) ? forFlame(state, hex) : null;
+    }
+
+    @Nullable
+    public static BlockTint forFlame(BlockState state, int hex) {
+        return PearlFlameConversion.value(state, "lit")
+                ? new BlockTint(hex, PearlTintProfiles.forFlame(state), FLAME, Geometry.MODEL, null) : null;
     }
 
     public static TextureAtlasSprite sprite(BakedQuad quad) {
@@ -342,13 +343,14 @@ public final class BlockTint {
         if (hidden(quad)) return null;
         TextureAtlasSprite sprite = sprite(quad);
         if (!filter.test(sprite)) return quad;
+        BakedQuad fallback = imbued() ? quad : null;
         int color = color(quad);
         var data = MusavaccaTints.hasTint(color) ? SpriteTint.data(sprite, settings.dynamic()) : null;
-        if (data == null) return quad;
+        if (data == null) return fallback;
         int[] colors = palette(color, data.tones());
-        if (colors == null || colors.length == 0) return quad;
+        if (colors == null || colors.length == 0) return fallback;
         TextureAtlasSprite recolored = SpriteTint.sprite(sprite, data, colors);
-        return recolored == null ? quad : recolor(quad, recolored);
+        return recolored == null ? fallback : recolor(quad, recolored);
     }
 
     private static float remap(float value, float from0, float from1, float to0, float to1) {

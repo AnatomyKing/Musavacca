@@ -15,6 +15,7 @@ import space.anatomyuniverse.musavacca.block.custom.ImbuedBlock;
 import space.anatomyuniverse.musavacca.block.custom.ImbuedShape;
 import space.anatomyuniverse.musavacca.block.custom.MusavaccaPortalDoorBlock;
 import space.anatomyuniverse.musavacca.block.custom.PearlCopycatBlock;
+import space.anatomyuniverse.musavacca.block.custom.PearlFlameBlock;
 import space.anatomyuniverse.musavacca.block.custom.logic.PearlFlameConversion;
 import space.anatomyuniverse.musavacca.tint.BlockTintData;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints;
@@ -150,6 +151,7 @@ public final class FakeBlockModel extends DelegateBlockStateModel {
                                   BlockState material, BlockTintData data) {
         if (imbued(state)) return level == null ? BlockTint.forImbued(data.hex())
                 : BlockTint.forImbuedWorld(level, pos, material, data.hex());
+        if (state.getBlock() instanceof PearlFlameBlock) return BlockTint.forFlame(material, data.hex());
         return BlockTint.forBlock(material, data.hex(), data.corners());
     }
 
