@@ -37,7 +37,7 @@ import net.minecraft.world.item.ItemStack;
 *///?} else {
 public final class VocoTableRenderer implements BlockEntityRenderer<VocoTableBlockEntity> {
 //?}
-    private final FakeBlockRenderer<VocoTableBlockEntity> blocks;
+    private final PearlBlockRenderer<VocoTableBlockEntity> blocks;
     //? if >=1.21.9 {
     /*private final ItemModelResolver resolver;
     *///?} else if >=1.21.4 {
@@ -45,7 +45,7 @@ public final class VocoTableRenderer implements BlockEntityRenderer<VocoTableBlo
     //?}
 
     public VocoTableRenderer(BlockEntityRendererProvider.Context context) {
-        blocks = new FakeBlockRenderer<>(context);
+        blocks = new PearlBlockRenderer<>(context);
         //? if >=1.21.9 {
         /*resolver = context.itemModelResolver();
         *///?}
@@ -60,7 +60,7 @@ public final class VocoTableRenderer implements BlockEntityRenderer<VocoTableBlo
     public int getViewDistance() { return blocks.getViewDistance(); }
 
     //? if >=1.21.9 {
-    /*public static final class State extends FakeBlockRenderer.State {
+    /*public static final class State extends PearlBlockRenderer.State {
         private final ItemStackRenderState item = new ItemStackRenderState();
         private float rotation;
     }
@@ -131,3 +131,5 @@ public final class VocoTableRenderer implements BlockEntityRenderer<VocoTableBlo
         }
     }
 }
+
+

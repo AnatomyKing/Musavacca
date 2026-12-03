@@ -15,27 +15,28 @@ public final class VocoTableCandleVoxelShapes {
 
     private VocoTableCandleVoxelShapes() {}
 
-    public static Vec3 renderTranslation(ReceptorPosition receptor) {
+    public static Vec3 candleOffset(ReceptorPosition receptor) {
         return CORNERS[receptor.id()];
     }
 
-    public static VoxelShape shape(
+    public static VoxelShape outlineShape(
             VocoTableCandle candle,
             BlockGetter level,
             BlockPos pos,
             ReceptorPosition receptor,
-            CollisionContext context,
-            boolean collision) {
+            CollisionContext context) {
         BlockPos ground = pos.above();
         var state = candle.state();
-        VoxelShape shape = collision ? state.getCollisionShape(level, ground, context) : state.getShape(level, ground, context);
-        Vec3 corner = renderTranslation(receptor);
+        VoxelShape shape = state.getShape(level, ground, context);
+        Vec3 corner = candleOffset(receptor);
         return shape.move(corner.x, corner.y, corner.z);
     }
 
     public static Vec3 dropPosition(BlockGetter level, BlockPos pos, ReceptorPosition receptor, VocoTableCandle candle) {
-        var shape = shape(candle, level, pos, receptor, CollisionContext.empty(), false);
-        Vec3 local = shape.isEmpty() ? renderTranslation(receptor).add(0.5D, 0, 0.5D) : shape.bounds().getCenter();
+        var shape = outlineShape(candle, level, pos, receptor, CollisionContext.empty());
+        Vec3 local = shape.isEmpty() ? candleOffset(receptor).add(0.5D, 0, 0.5D) : shape.bounds().getCenter();
         return local.add(pos.getX(), pos.getY(), pos.getZ());
     }
 }
+
+

@@ -9,7 +9,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
 import net.neoforged.neoforge.client.event.ScreenEvent;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import space.anatomyuniverse.musavacca.bar.hunger.BonusHungerClientModEvents;
 import net.neoforged.neoforge.common.NeoForge;
 import space.anatomyuniverse.musavacca.MusaCore;
 //? if <1.21.9 {
@@ -57,7 +57,7 @@ public final class BalanceClientModEvents {
     //?}
 
     private static void registerGuiLayers(RegisterGuiLayersEvent event) {
-        event.registerAbove(VanillaGuiLayers.FOOD_LEVEL, BALANCE_LAYER, BalanceHud::render);
+        event.registerAbove(BonusHungerClientModEvents.BONUS_HUNGER_LAYER, BALANCE_LAYER, BalanceHud::render);
     }
 
     private static void onScreenRender(ScreenEvent.Render.Post event) {

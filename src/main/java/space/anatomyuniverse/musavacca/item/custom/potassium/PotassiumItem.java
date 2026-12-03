@@ -1,19 +1,19 @@
 package space.anatomyuniverse.musavacca.item.custom.potassium;
 
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.HitResult;
 //? if >=1.21.2 {
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.component.Consumable;
 //?} else {
 /*import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.food.FoodProperties;
 *///?}
 //? if <1.21.6 {
 /*import net.minecraft.world.entity.EquipmentSlot;
@@ -61,7 +61,7 @@ public class PotassiumItem extends Item {
         Consumable consumable = stack.get(DataComponents.CONSUMABLE);
         return consumable == null ? InteractionResult.PASS : consumable.startConsuming(player, stack, hand);
         //?} else {
-        /*FoodProperties food = stack.get(DataComponents.FOOD);
+        /*FoodProperties food = stack.getFoodProperties(player);
         if (food == null) return InteractionResult.PASS;
         if (!player.canEat(food.canAlwaysEat())) return InteractionResult.FAIL;
         player.startUsingItem(hand);
@@ -102,28 +102,25 @@ public class PotassiumItem extends Item {
     }
 
     static ItemStack finishEating(ItemStack stack, Level level, LivingEntity entity) {
-        FoodProperties food = stack.get(DataComponents.FOOD);
+        if (level.isClientSide()) return stack;
         //? if >=1.21.2 {
         Consumable consumable = stack.get(DataComponents.CONSUMABLE);
-        if (!level.isClientSide() && food != null && consumable != null) {
+        if (consumable == null || !stack.has(DataComponents.FOOD)) return stack;
+        consumable.onConsume(level, entity, stack.copyWithCount(1));
         //?} else {
-        /*if (!level.isClientSide() && food != null) {
+        /*FoodProperties food = stack.getFoodProperties(entity);
+        if (food == null) return stack;
+        entity.eat(level, stack.copyWithCount(1), food);
         *///?}
-            //? if >=1.21.2 {
-            food.onConsume(level, entity, stack, consumable);
+        if (!(entity instanceof Player player) || !player.getAbilities().instabuild) {
+            InteractionHand hand = entity.getUsedItemHand();
+            int eatDurabilityDamage = getEatDurabilityDamage(stack);
+            //? if >=1.21.6 {
+            stack.hurtAndBreak(eatDurabilityDamage, entity, hand);
             //?} else {
-            /*entity.eat(level, stack.copyWithCount(1), food);
+            /*stack.hurtAndBreak(
+                    eatDurabilityDamage, entity, hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
             *///?}
-            if (!(entity instanceof Player player) || !player.getAbilities().instabuild) {
-                InteractionHand hand = entity.getUsedItemHand();
-                int eatDurabilityDamage = getEatDurabilityDamage(stack);
-                //? if >=1.21.6 {
-                stack.hurtAndBreak(eatDurabilityDamage, entity, hand);
-                //?} else {
-                /*stack.hurtAndBreak(
-                        eatDurabilityDamage, entity, hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
-                *///?}
-            }
         }
         return stack;
     }

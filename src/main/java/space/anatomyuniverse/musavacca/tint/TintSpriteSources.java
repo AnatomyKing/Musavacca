@@ -173,15 +173,6 @@ public final class TintSpriteSources {
                 || (!terrain && PearlTintProfiles.PORTAL_GLYPH.dynamic() == dynamic);
     }
 
-    @Nullable
-    public static SpriteTint.Data maskData(TextureAtlasSprite sprite, boolean dynamic) {
-        if (!((Object) sprite.contents() instanceof SpriteTint.Source source)) return null;
-        SpriteTint.Variants variants = source.musavacca$tints();
-        if (variants == null) return null;
-        SpriteTint.Data data = dynamic ? variants.dynamic() : variants.procedural();
-        return data != null && data.masks != null ? data : null;
-    }
-
     public static SpriteLoader.Preparations stitch(List<SpriteContents> sprites, ResourceManager resources, boolean terrain,
                                                   Function<List<SpriteContents>, SpriteLoader.Preparations> stitch) {
         boolean procedural = uses(false, terrain);
@@ -266,3 +257,5 @@ public final class TintSpriteSources {
                 + source.name().getNamespace() + "/" + source.name().getPath() + "/" + band;
     }
 }
+
+

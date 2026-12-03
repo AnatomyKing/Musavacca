@@ -52,7 +52,7 @@ public final class PearlPortalFrame {
             axis = normalizeAxis(axis);
             minCorner = (minCorner == null ? BlockPos.ZERO : minCorner).immutable();
             width = clamp(width, MIN_WIDTH, MAX_WIDTH);
-            height = clamp(height, MIN_HEIGHT, MAX_HEIGHT);
+            height = clamp(height, minimumHeight(axis, width), MAX_HEIGHT);
             frontDirection = normalizeFrontDirection(axis, frontDirection);
             upDirection = normalizeUpDirection(axis, frontDirection, upDirection);
             exitAnchorPos = exitAnchorPos == null ? defaultExitAnchor(axis, minCorner, width) : exitAnchorPos.immutable();
@@ -172,6 +172,15 @@ public final class PearlPortalFrame {
         return findShape(level, portalPos, axis, state -> state.is(ModBlocks.PEARL_PORTAL.get()));
     }
 
+    public static int minimumHeight(Direction.Axis axis, int width) {
+        return normalizeAxis(axis) == Direction.Axis.Y && width >= MIN_HEIGHT ? MIN_WIDTH : MIN_HEIGHT;
+    }
+
+    public static boolean isValidSize(Direction.Axis axis, int width, int height) {
+        return width >= MIN_WIDTH && width <= MAX_WIDTH
+                && height >= minimumHeight(axis, width) && height <= MAX_HEIGHT;
+    }
+
     public static Direction widthDirection(Direction.Axis axis) {
         return switch (normalizeAxis(axis)) {
             case X -> Direction.EAST;
@@ -253,7 +262,7 @@ public final class PearlPortalFrame {
         BlockPos minCorner = scanToMin(level, minHeightCorner, widthDir, interiorPredicate, MAX_WIDTH);
         int width = measure(level, minCorner, widthDir, interiorPredicate, MAX_WIDTH);
         int height = measure(level, minCorner, heightDir, interiorPredicate, MAX_HEIGHT);
-        if (width < MIN_WIDTH || width > MAX_WIDTH || height < MIN_HEIGHT || height > MAX_HEIGHT) return Optional.empty();
+        if (!isValidSize(axis, width, height)) return Optional.empty();
         Shape shape = new Shape(axis, minCorner, width, height);
         return isValidFrame(level, shape, interiorPredicate) ? Optional.of(shape) : Optional.empty();
     }

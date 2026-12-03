@@ -3,6 +3,7 @@ package space.anatomyuniverse.musavacca.block.custom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
@@ -74,7 +75,18 @@ public abstract class PearlFlameBlock extends Block implements PearlCopycatBlock
 
     @Override
     protected RenderShape getRenderShape(BlockState state) {
-        return RenderShape.INVISIBLE;
+        return RenderShape.MODEL;
+    }
+
+    @Override
+    public void onBlockStateChange(LevelReader level, BlockPos pos, BlockState oldState, BlockState newState) {
+        if (!level.isClientSide() || oldState.getBlock() instanceof PearlCopycatBlock
+                || !PearlFlameConversion.isCandle(oldState)) return;
+        if (!(oldState.is(BlockTags.CAMPFIRES) ? this instanceof PearlCampfireBlock
+                : oldState.is(BlockTags.CANDLE_CAKES) ? this instanceof PearlCandleCakeBlock
+                : this instanceof PearlCandleBlock)) return;
+        // Preserve the observed material without changing the level or guessing its hex.
+        if (level.getBlockEntity(pos) instanceof PearlCopycatBlockEntity copycat) copycat.inheritOriginalState(oldState);
     }
 
     @Override

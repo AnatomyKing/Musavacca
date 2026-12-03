@@ -23,10 +23,6 @@ public final class MusavaccaTints {
         }
     }
 
-    public interface MultiHexSource {
-        int getHexColor(int index);
-    }
-
     public static boolean hasTint(int color) {
         return color != NO_TINT && color != RANDOM_TINT;
     }
@@ -76,3 +72,5 @@ public final class MusavaccaTints {
         return color == null ? NO_TINT : stored(color);
     }
 }
+
+

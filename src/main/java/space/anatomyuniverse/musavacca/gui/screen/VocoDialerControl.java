@@ -92,24 +92,48 @@ public final class VocoDialerControl {
     private DialEntry returningDialEntry = null;
     private ReturnReason returnReason = ReturnReason.NONE;
     private long lastReturnUpdateNanos = 0L;
+    private int warningOffset;
+    private int warningColor = 0xFFFFFFFF;
+    private boolean glyphWarning;
 
     public VocoDialerControl(IntConsumer buttonSender) {
         this.buttonSender = buttonSender;
     }
 
-    public void updateChoices(VocoDialerMenu menu) {
+    private void updateChoices(VocoDialerMenu menu) {
         if (!this.drawerToken.equals(menu.getChoiceToken())) {
             this.drawerToken = menu.getChoiceToken();
             this.pressedDrawerButton = -1;
         }
-        if (menu.hasChoices()) {
+        boolean open = menu.hasChoices() || this.glyphWarning;
+        if (open) {
             for (int index = 0; index < this.drawerGlyphs.length; index++) this.drawerGlyphs[index] = PearlGlyph.byId(menu.getChoiceGlyph(index));
         }
-        if (this.drawerOpen != menu.hasChoices()) {
-            this.drawerOpen = menu.hasChoices();
+        if (this.drawerOpen != open) {
+            this.drawerOpen = open;
             this.drawerUpdateNanos = System.nanoTime();
         }
         this.drawerSelectable = menu.canChoose();
+    }
+
+    private void updateWarning(long elapsed) {
+        if (elapsed < 0L || elapsed >= 600_000_000L) {
+            this.warningOffset = 0;
+            this.warningColor = 0xFFFFFFFF;
+            return;
+        }
+        this.warningOffset = elapsed < 300_000_000L
+                ? (int) Math.round(2.0 * Math.sin(elapsed / 1_000_000_000.0 * Math.PI * 30.0) * (1.0 - elapsed / 300_000_000.0)) : 0;
+        int channel = 32 + (int) Math.round(223.0 * Math.max(0L, elapsed - 450_000_000L) / 150_000_000.0);
+        this.warningColor = 0xFFFF0000 | channel << 8 | channel;
+    }
+
+    int warningOffset() {
+        return this.glyphWarning ? 0 : this.warningOffset;
+    }
+
+    int warningColor() {
+        return this.glyphWarning ? 0xFFFFFFFF : this.warningColor;
     }
 
     //? if >=1.21.11 {
@@ -122,11 +146,16 @@ public final class VocoDialerControl {
     }
 
     //? if >=26.1 {
-    /*public void render(GuiGraphicsExtractor graphics, int guiX, int guiY) {
+    /*public void render(GuiGraphicsExtractor graphics, VocoDialerMenu menu, int guiX, int guiY) {
     *///?} else {
-    public void render(GuiGraphics graphics, int guiX, int guiY) {
+    public void render(GuiGraphics graphics, VocoDialerMenu menu, int guiX, int guiY) {
     //?}
         this.updateAnimations();
+        long started = menu.getUnavailableSince();
+        long elapsed = started == 0L ? 600_000_000L : System.nanoTime() - started;
+        this.updateWarning(elapsed);
+        this.glyphWarning = menu.hasFailedGlyphs() && elapsed >= 0L && elapsed < 600_000_000L;
+        this.updateChoices(menu);
         this.updateDrawerAnimation(graphics.guiWidth() - guiX - 157);
         //? if <1.21.6 {
         /*graphics.pose().pushPose();
@@ -137,7 +166,7 @@ public final class VocoDialerControl {
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
         ^///?}
         *///?}
-        this.blitTexture(graphics, BLUE_SPRITE_TEXTURE, guiX + 105 + this.drawerOffset, guiY + 16, 52, 29);
+        this.blitTexture(graphics, BLUE_SPRITE_TEXTURE, guiX + 105 + this.drawerOffset, guiY + 16, 52, 29, 0xFFFFFFFF);
         this.nextLayer(graphics);
         for (int i = 0; i < DRAWER_BUTTONS.length; i++) {
             Rect rect = this.drawerButton(i);
@@ -145,12 +174,13 @@ public final class VocoDialerControl {
             if (glyph == null) continue;
             GlyphTextures textures = GLYPH_TEXTURES[glyph.ordinal()];
             this.blitTexture(graphics, this.pressedDrawerButton == i ? textures.pressed() : textures.normal(),
-                    guiX + this.drawerOffset + rect.minX(), guiY + rect.minY(), 10, 13);
+                    guiX + this.drawerOffset + rect.minX() + (this.glyphWarning ? this.warningOffset : 0), guiY + rect.minY(),
+                    10, 13, this.glyphWarning ? this.warningColor : 0xFFFFFFFF);
         }
         this.nextLayer(graphics);
         this.blitStopper(graphics, STOPPER_BACK_TEXTURE, guiX, guiY);
         this.nextLayer(graphics);
-        this.blitTexture(graphics, this.lettersBase ? BASE_LETTERS_TEXTURE : BASE_TEXTURE, guiX, guiY, 157, 164);
+        this.blitTexture(graphics, this.lettersBase ? BASE_LETTERS_TEXTURE : BASE_TEXTURE, guiX, guiY, 157, 164, 0xFFFFFFFF);
         this.nextLayer(graphics);
         this.blitDisk(graphics, guiX, guiY);
         this.nextLayer(graphics);
@@ -169,8 +199,9 @@ public final class VocoDialerControl {
     *///?} else {
     private void blitDisk(GuiGraphics graphics, int guiX, int guiY) {
     //?}
-        this.blitRotatedTexture(
-                graphics, DISK_TEXTURE, guiX + DISK_X, guiY + DISK_Y, 105, 105, guiX + 78.0F, guiY + 78.0F, this.diskAngleRadians);
+        int offset = this.warningOffset();
+        this.blitRotatedTexture(graphics, DISK_TEXTURE, guiX + DISK_X + offset, guiY + DISK_Y, 105, 105,
+                guiX + 78.0F + offset, guiY + 78.0F, this.diskAngleRadians, this.warningColor());
     }
 
     //? if >=26.1 {
@@ -181,7 +212,7 @@ public final class VocoDialerControl {
     private void blitStopper(GuiGraphics graphics, ResourceLocation texture, int guiX, int guiY) {
     //?}
         this.blitRotatedTexture(
-                graphics, texture, guiX + 91, guiY + 85, 76, 21, guiX + 91 + 65.0F, guiY + 85 + 10.0F, this.stopperAngleRadians);
+                graphics, texture, guiX + 91, guiY + 85, 76, 21, guiX + 91 + 65.0F, guiY + 85 + 10.0F, this.stopperAngleRadians, 0xFFFFFFFF);
     }
 
     //? if >=26.1 {
@@ -194,10 +225,10 @@ public final class VocoDialerControl {
             int height,
             float axisX,
             float axisY,
-            float angleRadians) {
+            float angleRadians, int color) {
     *///?} else if >=1.21.11 <26.1 {
     /*private void blitRotatedTexture(
-            GuiGraphics graphics, Identifier texture, int x, int y, int width, int height, float axisX, float axisY, float angleRadians) {
+            GuiGraphics graphics, Identifier texture, int x, int y, int width, int height, float axisX, float axisY, float angleRadians, int color) {
     *///?} else {
     private void blitRotatedTexture(
             GuiGraphics graphics,
@@ -208,7 +239,7 @@ public final class VocoDialerControl {
             int height,
             float axisX,
             float axisY,
-            float angleRadians) {
+            float angleRadians, int color) {
     //?}
         var pose = graphics.pose();
         //? if >=1.21.6 {
@@ -222,7 +253,7 @@ public final class VocoDialerControl {
         pose.mulPose(Axis.ZP.rotation(angleRadians));
         pose.translate(-axisX, -axisY, 0.0F);
         *///?}
-        this.blitTexture(graphics, texture, x, y, width, height);
+        this.blitTexture(graphics, texture, x, y, width, height, color);
         //? if >=1.21.6 {
         pose.popMatrix();
         //?} else {
@@ -231,18 +262,20 @@ public final class VocoDialerControl {
     }
 
     //? if >=26.1 {
-    /*private void blitTexture(GuiGraphicsExtractor graphics, Identifier texture, int x, int y, int width, int height) {
+    /*private void blitTexture(GuiGraphicsExtractor graphics, Identifier texture, int x, int y, int width, int height, int color) {
     *///?} else if >=1.21.11 <26.1 {
-    /*private void blitTexture(GuiGraphics graphics, Identifier texture, int x, int y, int width, int height) {
+    /*private void blitTexture(GuiGraphics graphics, Identifier texture, int x, int y, int width, int height, int color) {
     *///?} else {
-    private void blitTexture(GuiGraphics graphics, ResourceLocation texture, int x, int y, int width, int height) {
+    private void blitTexture(GuiGraphics graphics, ResourceLocation texture, int x, int y, int width, int height, int color) {
     //?}
         //? if >=1.21.6 {
-        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0.0F, 0.0F, width, height, width, height);
+        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0.0F, 0.0F, width, height, width, height, color);
         //?} else if >=1.21.2 <1.21.6 {
-        /*graphics.blit(RenderType::guiTextured, texture, x, y, 0.0F, 0.0F, width, height, width, height);
+        /*graphics.blit(RenderType::guiTextured, texture, x, y, 0.0F, 0.0F, width, height, width, height, color);
         *///?} else {
-        /*graphics.blit(texture, x, y, 0.0F, 0.0F, width, height, width, height);
+        /*if (color != 0xFFFFFFFF) graphics.setColor(1.0F, (color >> 8 & 255) / 255.0F, (color & 255) / 255.0F, 1.0F);
+        graphics.blit(texture, x, y, 0.0F, 0.0F, width, height, width, height);
+        if (color != 0xFFFFFFFF) graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
         *///?}
     }
 

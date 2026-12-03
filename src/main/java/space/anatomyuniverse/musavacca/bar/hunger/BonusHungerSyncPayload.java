@@ -11,7 +11,7 @@ import space.anatomyuniverse.musavacca.MusaCore;
 import net.minecraft.resources.ResourceLocation;
 //?}
 
-public record BonusHungerSyncPayload(int food, float saturation, boolean active) implements CustomPacketPayload {
+public record BonusHungerSyncPayload(int capacity, int food, float saturation) implements CustomPacketPayload {
     //? if >=1.21.11 {
     /*public static final Type<BonusHungerSyncPayload> TYPE =
             new Type<>(Identifier.fromNamespaceAndPath(MusaCore.MOD_ID, "bonus_hunger_sync"));
@@ -21,12 +21,9 @@ public record BonusHungerSyncPayload(int food, float saturation, boolean active)
     //?}
     public static final StreamCodec<ByteBuf, BonusHungerSyncPayload> STREAM_CODEC =
             StreamCodec.composite(
-                    ByteBufCodecs.VAR_INT,
-                    BonusHungerSyncPayload::food,
-                    ByteBufCodecs.FLOAT,
-                    BonusHungerSyncPayload::saturation,
-                    ByteBufCodecs.BOOL,
-                    BonusHungerSyncPayload::active,
+                    ByteBufCodecs.VAR_INT, BonusHungerSyncPayload::capacity,
+                    ByteBufCodecs.VAR_INT, BonusHungerSyncPayload::food,
+                    ByteBufCodecs.FLOAT, BonusHungerSyncPayload::saturation,
                     BonusHungerSyncPayload::new);
 
     @Override

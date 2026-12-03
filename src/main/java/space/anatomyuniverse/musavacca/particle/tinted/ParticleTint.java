@@ -7,7 +7,7 @@ import org.jetbrains.annotations.Nullable;
 import space.anatomyuniverse.musavacca.render.BlockTint;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints;
 import space.anatomyuniverse.musavacca.tint.PearlTintProfiles.Settings;
-import space.anatomyuniverse.musavacca.tint.TintSpriteSources;
+import space.anatomyuniverse.musavacca.tint.SpriteTint;
 
 import java.util.Objects;
 import java.util.function.Predicate;
@@ -28,6 +28,8 @@ public record ParticleTint(int color, Settings settings, Predicate<Particle> fil
         var atlas = sprite.atlasLocation();
         if (!atlas.equals(TextureAtlas.LOCATION_PARTICLES)
                 && !(atlas.equals(TextureAtlas.LOCATION_BLOCKS) && BlockTint.isFlame(sprite.contents()))) return false;
-        return TintSpriteSources.maskData(sprite, settings.dynamic()) != null;
+        return SpriteTint.maskData(sprite, settings.dynamic()) != null;
     }
 }
+
+

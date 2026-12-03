@@ -36,8 +36,7 @@ public class VocoDialerScreen extends AbstractContainerScreen<VocoDialerMenu> {
     *///?} else {
     protected void renderBg(GuiGraphics graphics, float partialTick, int mouseX, int mouseY) {
         //?}
-        this.dialer.updateChoices(this.menu);
-        this.dialer.render(graphics, this.leftPos, this.topPos);
+        this.dialer.render(graphics, this.menu, this.leftPos, this.topPos);
     }
 
     @Override

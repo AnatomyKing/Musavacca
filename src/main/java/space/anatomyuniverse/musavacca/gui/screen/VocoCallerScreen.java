@@ -131,8 +131,7 @@ public final class VocoCallerScreen
                 this.topPos,
                 126,
                 206);
-        this.dialer.updateChoices(this.menu);
-        this.dialer.render(graphics, this.leftPos + 129, this.topPos + 42);
+        this.dialer.render(graphics, this.menu, this.leftPos + 129, this.topPos + 42);
         nextLayer(graphics);
         blit(graphics, BUTTON_BAR_TEXTURE, this.leftPos + 129, this.topPos, 157, 39);
         nextLayer(graphics);
@@ -157,7 +156,7 @@ public final class VocoCallerScreen
      *///?} else {
     private void renderCurrentDialed(GuiGraphics graphics) {
         //?}
-        drawHexCode(graphics, this.currentHexCode(), 52, 22);
+        drawHexCode(graphics, this.currentHexCode(), 52 + this.dialer.warningOffset(), 22, this.dialer.warningColor());
     }
 
     private String currentHexCode() {
@@ -188,11 +187,19 @@ public final class VocoCallerScreen
      *///?} else {
     public static void drawHexCode(GuiGraphics graphics, String hexCode, int x, int y) {
         //?}
+        drawHexCode(graphics, hexCode, x, y, 0xFFFFFFFF);
+    }
+
+    //? if >=26.1 {
+    /*private static void drawHexCode(GuiGraphicsExtractor graphics, String hexCode, int x, int y, int color) {
+     *///?} else {
+    private static void drawHexCode(GuiGraphics graphics, String hexCode, int x, int y, int color) {
+        //?}
         if (hexCode == null) return;
         for (int index = 0; index < Math.min(6, hexCode.length()); index++) {
             int symbol = Character.digit(hexCode.charAt(index), 16);
             if (symbol >= 0) {
-                blit(graphics, SYMBOL_TEXTURES[symbol], x + index * 4, y, 5, 7);
+                blitSymbol(graphics, SYMBOL_TEXTURES[symbol], x + index * 4, y, color);
             }
         }
     }
@@ -638,6 +645,28 @@ public final class VocoCallerScreen
         /*graphics.blit(RenderType::guiTextured, texture, x, y, 0.0F, 0.0F, width, height, width, height);
          *///?} else {
         /*graphics.blit(texture, x, y, 0.0F, 0.0F, width, height, width, height);
+         *///?}
+    }
+
+    //? if >=26.1 {
+    /*private static void blitSymbol(GuiGraphicsExtractor graphics, Identifier texture, int x, int y, int color) {
+     *///?} else if >=1.21.11 {
+    /*private static void blitSymbol(GuiGraphics graphics, Identifier texture, int x, int y, int color) {
+     *///?} else {
+    private static void blitSymbol(GuiGraphics graphics, ResourceLocation texture, int x, int y, int color) {
+        //?}
+        //? if >=1.21.6 {
+        graphics.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0.0F, 0.0F, 5, 7, 5, 7, color);
+        //?} else if >=1.21.2 {
+        /*graphics.blit(RenderType::guiTextured, texture, x, y, 0.0F, 0.0F, 5, 7, 5, 7, color);
+         *///?} else {
+        /*if (color == 0xFFFFFFFF) {
+            blit(graphics, texture, x, y, 5, 7);
+            return;
+        }
+        graphics.setColor(1.0F, (color >> 8 & 255) / 255.0F, (color & 255) / 255.0F, 1.0F);
+        blit(graphics, texture, x, y, 5, 7);
+        graphics.setColor(1.0F, 1.0F, 1.0F, 1.0F);
          *///?}
     }
 

@@ -44,6 +44,8 @@ public class VocoDialerMenu extends AbstractContainerMenu {
     private List<HexTeleportDirectory.Endpoint> choiceEndpoints = List.of();
     private ServerPlayer choiceOwner;
     private boolean choiceSubmitted = false;
+    private int unavailableAddress = -1;
+    private long unavailableSince;
 
     public VocoDialerMenu(int containerId, Inventory playerInventory, RegistryFriendlyByteBuf ignored) {
         this(containerId, playerInventory);
@@ -164,10 +166,14 @@ public class VocoDialerMenu extends AbstractContainerMenu {
 
     private void callAddress(Player player, int address) {
         this.clear();
-        for (int index = 0; index < this.nibbles.length; index++) this.nibbles[index] = address >> (5 - index) * 4 & 0xF;
-        this.cursor = this.nibbles.length;
+        this.setDialedAddress(address);
         if (this.shouldClearDialedBeforeCall(player)) this.clear();
         this.onAddressDialed(player, HexTeleportDirectory.normalizeHex(address));
+    }
+
+    private void setDialedAddress(int address) {
+        for (int index = 0; index < this.nibbles.length; index++) this.nibbles[index] = address >> (5 - index) * 4 & 0xF;
+        this.cursor = this.nibbles.length;
     }
 
     protected boolean shouldClearDialedBeforeCall(Player player) {
@@ -181,9 +187,8 @@ public class VocoDialerMenu extends AbstractContainerMenu {
             this.offerChoices(serverPlayer, address, endpoints);
             return;
         }
-        if (HexTeleportResolver.teleportToHex(serverPlayer, address, this.teleportCost()) != TeleportEconomy.Result.INSUFFICIENT_BALANCE) {
-            serverPlayer.closeContainer();
-        }
+        TeleportEconomy.Result result = HexTeleportResolver.teleportToHex(serverPlayer, address, this.teleportCost());
+        if (result != TeleportEconomy.Result.INSUFFICIENT_BALANCE && this.unavailableAddress < 0) serverPlayer.closeContainer();
     }
 
     private static List<HexTeleportDirectory.Endpoint> callChoices(ServerPlayer player, int address) {
@@ -214,11 +219,11 @@ public class VocoDialerMenu extends AbstractContainerMenu {
         }
         TeleportEconomy.Result result =
                 HexTeleportResolver.teleportToEndpoint(player, endpoint.endpointId(), address, endpoint.glyph(), this.teleportCost());
+        if (this.unavailableAddress >= 0) return;
         if (result == TeleportEconomy.Result.SUCCESS) {
             this.clear();
             player.closeContainer();
-        } else if (!this.isOfferCurrent(player)) this.cancelChangedCall(player);
-        else if (result != TeleportEconomy.Result.INSUFFICIENT_BALANCE) this.clear();
+        } else if (result == TeleportEconomy.Result.FAILED || !this.isOfferCurrent(player)) this.cancelChangedCall(player);
     }
 
     private boolean isOfferCurrent(ServerPlayer player) {
@@ -232,18 +237,52 @@ public class VocoDialerMenu extends AbstractContainerMenu {
     }
 
     private void cancelChangedCall(ServerPlayer player) {
-        int address = this.choiceAddress;
+        MusaMessages.destinationUnavailable(player, this.choiceAddress);
+    }
+
+    public void markDestinationUnavailable(int address) {
+        int hex = HexTeleportDirectory.normalizeHex(address);
+        if (this.unavailableAddress == hex) return;
+        boolean glyphs = this.hasChoices() && this.choiceAddress == hex;
+        this.markDestinationUnavailable(hex, glyphs ? this.choiceGlyphs[0] : -1, glyphs ? this.choiceGlyphs[1] : -1);
+    }
+
+    private void markDestinationUnavailable(int address, int firstGlyph, int secondGlyph) {
         this.clear();
-        MusaMessages.destinationUnavailable(player, address);
+        this.unavailableAddress = HexTeleportDirectory.normalizeHex(address);
+        this.setDialedAddress(this.unavailableAddress);
+        this.choiceGlyphs[0] = firstGlyph;
+        this.choiceGlyphs[1] = secondGlyph;
+    }
+
+    public boolean hasFailedGlyphs() {
+        return this.unavailableAddress >= 0 && this.choiceGlyphs[0] >= 0;
+    }
+
+    public long getUnavailableSince() {
+        return this.unavailableSince;
     }
 
     private void sendChoices(ServerPlayer player) {
         PacketDistributor.sendToPlayer(player, new VocoDialerChoicesPayload(this.containerId, this.requestSequence,
-                this.choiceToken, this.choiceAddress, this.choiceGlyphs[0], this.choiceGlyphs[1]));
+                this.choiceToken, this.unavailableAddress >= 0 ? this.unavailableAddress : this.choiceAddress,
+                this.choiceGlyphs[0], this.choiceGlyphs[1]));
     }
 
     public void applyChoices(VocoDialerChoicesPayload payload) {
         if (payload.containerId() != this.containerId || payload.sequence() != this.requestSequence) return;
+        if (NO_SELECTION.equals(payload.token()) && payload.address() >= 0) {
+            int first = payload.firstGlyph();
+            int second = payload.secondGlyph();
+            if (first == -1 ? second != -1 : PearlGlyph.byId(first) == null
+                    || second != -1 && (PearlGlyph.byId(second) == null || second == first)) return;
+            int address = HexTeleportDirectory.normalizeHex(payload.address());
+            if (this.unavailableAddress == address && this.unavailableSince != 0L
+                    && this.choiceGlyphs[0] == first && this.choiceGlyphs[1] == second) return;
+            this.markDestinationUnavailable(address, first, second);
+            this.unavailableSince = System.nanoTime();
+            return;
+        }
         if (this.hasChoices() && NO_SELECTION.equals(payload.token())) this.clear();
         this.clearChoices();
         if (NO_SELECTION.equals(payload.token()) || payload.address() < 0 || PearlGlyph.byId(payload.firstGlyph()) == null) return;
@@ -268,7 +307,7 @@ public class VocoDialerMenu extends AbstractContainerMenu {
     }
 
     public boolean hasChoices() {
-        return this.choiceGlyphs[0] >= 0;
+        return !NO_SELECTION.equals(this.choiceToken) && this.choiceGlyphs[0] >= 0;
     }
 
     public boolean canChoose() {
@@ -291,6 +330,8 @@ public class VocoDialerMenu extends AbstractContainerMenu {
     public void clear() {
         Arrays.fill(this.nibbles, 0);
         this.cursor = 0;
+        this.unavailableAddress = -1;
+        this.unavailableSince = 0L;
         this.clearChoices();
     }
 

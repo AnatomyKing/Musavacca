@@ -180,6 +180,15 @@ public final class SpriteTint {
     public record Variants(@Nullable Data procedural, @Nullable Data dynamic) {}
 
     @Nullable
+    public static Data maskData(TextureAtlasSprite sprite, boolean dynamic) {
+        if (!((Object) sprite.contents() instanceof Source source)) return null;
+        Variants variants = source.musavacca$tints();
+        if (variants == null) return null;
+        Data data = dynamic ? variants.dynamic() : variants.procedural();
+        return data != null && data.masks != null ? data : null;
+    }
+
+    @Nullable
     public static Data data(TextureAtlasSprite sprite, boolean dynamic) {
         return data(sprite.contents(), dynamic, null);
     }
@@ -568,3 +577,5 @@ public final class SpriteTint {
         Optional<AnimationMetadataSection> musavacca$animation();
     }
 }
+
+

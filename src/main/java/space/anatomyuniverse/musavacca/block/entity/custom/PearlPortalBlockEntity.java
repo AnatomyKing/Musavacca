@@ -87,8 +87,7 @@ public class PearlPortalBlockEntity extends BlockEntity implements HexSource {
     public boolean hasPortalData() {
         return this.portalId != null
                 && this.originPos != null
-                && this.width >= PearlPortalFrame.MIN_WIDTH
-                && this.height >= PearlPortalFrame.MIN_HEIGHT
+                && PearlPortalFrame.isValidSize(this.getPortalAxis(), this.width, this.height)
                 && PearlPortalFrame.isValidFrontDirection(this.getPortalAxis(), this.getPortalFrontDirection())
                 && PearlPortalFrame.isValidUpDirection(this.getPortalAxis(), this.getPortalFrontDirection(), this.getPortalUpDirection());
     }
@@ -451,8 +450,8 @@ public class PearlPortalBlockEntity extends BlockEntity implements HexSource {
         return clamp(value, PearlPortalFrame.MIN_WIDTH, PearlPortalFrame.MAX_WIDTH);
     }
 
-    private static int clampHeight(int value) {
-        return clamp(value, PearlPortalFrame.MIN_HEIGHT, PearlPortalFrame.MAX_HEIGHT);
+    private int clampHeight(int value) {
+        return clamp(value, PearlPortalFrame.minimumHeight(this.axis, this.width), PearlPortalFrame.MAX_HEIGHT);
     }
 
     private static int clamp(int value, int min, int max) {

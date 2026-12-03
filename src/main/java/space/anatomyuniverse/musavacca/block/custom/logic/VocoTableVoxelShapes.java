@@ -67,7 +67,7 @@ public final class VocoTableVoxelShapes {
             VoxelShape shape = base;
             for (int i = 0; i < candles.length; i++) {
                 if (candles[i].isEmpty()) continue;
-                var corner = VocoTableCandleVoxelShapes.renderTranslation(ReceptorPosition.byId(i));
+                var corner = VocoTableCandleVoxelShapes.candleOffset(ReceptorPosition.byId(i));
                 shape = Shapes.or(shape, candles[i].move(corner.x, corner.y, corner.z));
             }
             if (!collision) shape = Shapes.or(shape, VocoTableHitboxes.ITEM_DISPLAY_SHAPE);
@@ -80,3 +80,5 @@ public final class VocoTableVoxelShapes {
         private record Entry(VoxelShape base, VoxelShape[] candles, VoxelShape shape) {}
     }
 }
+
+

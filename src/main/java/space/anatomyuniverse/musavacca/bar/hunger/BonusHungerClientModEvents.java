@@ -17,9 +17,9 @@ import net.neoforged.neoforge.client.network.event.RegisterClientPayloadHandlers
 
 public final class BonusHungerClientModEvents {
     //? if >=1.21.11 {
-    /*private static final Identifier BONUS_HUNGER_LAYER = Identifier.fromNamespaceAndPath(MusaCore.MOD_ID, "bonus_hunger_layer");
+    /*public static final Identifier BONUS_HUNGER_LAYER = Identifier.fromNamespaceAndPath(MusaCore.MOD_ID, "bonus_hunger_layer");
     *///?} else {
-    private static final ResourceLocation BONUS_HUNGER_LAYER = ResourceLocation.fromNamespaceAndPath(MusaCore.MOD_ID, "bonus_hunger_layer");
+    public static final ResourceLocation BONUS_HUNGER_LAYER = ResourceLocation.fromNamespaceAndPath(MusaCore.MOD_ID, "bonus_hunger_layer");
     //?}
 
     private BonusHungerClientModEvents() {}
@@ -40,11 +40,11 @@ public final class BonusHungerClientModEvents {
     private static void registerClientPayloads(RegisterClientPayloadHandlersEvent event) {
         event.register(
                 BonusHungerSyncPayload.TYPE,
-                (payload, context) -> ClientBonusHungerData.set(payload.food(), payload.saturation(), payload.active()));
+                (payload, context) -> ClientBonusHungerData.set(payload));
     }
     //?}
 
     private static void registerGuiLayers(RegisterGuiLayersEvent event) {
-        event.registerAbove(VanillaGuiLayers.FOOD_LEVEL, BONUS_HUNGER_LAYER, BonusHungerHud::render);
+        event.registerAbove(VanillaGuiLayers.AIR_LEVEL, BONUS_HUNGER_LAYER, BonusHungerHud::render);
     }
 }

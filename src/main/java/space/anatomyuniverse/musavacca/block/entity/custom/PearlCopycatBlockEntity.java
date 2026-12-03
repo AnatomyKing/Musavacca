@@ -65,8 +65,10 @@ public class PearlCopycatBlockEntity extends BlockEntity implements HexSource {
         return originalState;
     }
 
-    public boolean hasOriginalMaterial() {
-        return originalState != null;
+    public void inheritOriginalState(BlockState state) {
+        if (originalState != null) return;
+        loadOriginal(state);
+        this.requestModelDataUpdate();
     }
 
     private boolean isImbued() {
@@ -134,7 +136,7 @@ public class PearlCopycatBlockEntity extends BlockEntity implements HexSource {
         this.requestModelDataUpdate();
         BlockPos pos = this.getBlockPos();
         BlockState state = this.getBlockState();
-        level.sendBlockUpdated(pos, state, state, isImbued() ? Block.UPDATE_CLIENTS : Block.UPDATE_CLIENTS | Block.UPDATE_IMMEDIATE);
+        level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS | Block.UPDATE_IMMEDIATE);
     }
 
     private void rerenderClientNow() {
@@ -256,3 +258,5 @@ public class PearlCopycatBlockEntity extends BlockEntity implements HexSource {
         return MusavaccaTints.stored(loaded);
     }
 }
+
+

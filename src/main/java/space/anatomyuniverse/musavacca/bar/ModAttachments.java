@@ -15,7 +15,13 @@ public final class ModAttachments {
     private static final DeferredRegister<AttachmentType<?>> ATTACHMENT_TYPES =
             DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, MusaCore.MOD_ID);
     public static final Supplier<AttachmentType<BonusHungerData>> BONUS_HUNGER =
-            ATTACHMENT_TYPES.register("bonus_hunger", () -> AttachmentType.serializable(BonusHungerData::new).copyOnDeath().build());
+            ATTACHMENT_TYPES.register("bonus_hunger", () -> AttachmentType.builder(BonusHungerData::new)
+                    //? if >=1.21.6 {
+                    .serialize(BonusHungerData.CODEC)
+                    //?} else {
+                    /*.serialize(BonusHungerData.CODEC.codec())
+                    *///?}
+                    .copyOnDeath().build());
 
     public static void register(IEventBus modBus) {
         ATTACHMENT_TYPES.register(modBus);

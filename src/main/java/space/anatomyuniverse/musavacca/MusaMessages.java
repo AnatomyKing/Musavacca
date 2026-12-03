@@ -1,7 +1,9 @@
 package space.anatomyuniverse.musavacca;
 
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import space.anatomyuniverse.musavacca.gui.menu.VocoDialerMenu;
 import space.anatomyuniverse.musavacca.teleport.HexTeleportDirectory;
 
 import java.util.Map;
@@ -24,6 +26,10 @@ public final class MusaMessages {
     }
 
     public static void destinationUnavailable(Player player, int hex) {
+        if (player instanceof ServerPlayer serverPlayer && serverPlayer.containerMenu instanceof VocoDialerMenu menu) {
+            menu.markDestinationUnavailable(hex);
+            return;
+        }
         send(player, "destination_unavailable", HexTeleportDirectory.toHex(hex));
     }
 

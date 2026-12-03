@@ -29,7 +29,7 @@ public final class ModNetworking {
     }
 
     private static void registerPayloads(RegisterPayloadHandlersEvent event) {
-        event.registrar("musavacca")
+        event.registrar("musavacca-2")
                 //? if >=1.21.6 {
                 .playToClient(PlayerStatusCallerPayload.TYPE, PlayerStatusCallerPayload.STREAM_CODEC)
                 .playToClient(BonusHungerSyncPayload.TYPE, BonusHungerSyncPayload.STREAM_CODEC)
@@ -45,7 +45,7 @@ public final class ModNetworking {
                 .playToClient(
                         BonusHungerSyncPayload.TYPE,
                         BonusHungerSyncPayload.STREAM_CODEC,
-                        (payload, context) -> ClientBonusHungerData.set(payload.food(), payload.saturation(), payload.active()))
+                        (payload, context) -> ClientBonusHungerData.set(payload))
                 .playToClient(
                         BalanceSyncPayload.TYPE,
                         BalanceSyncPayload.STREAM_CODEC,

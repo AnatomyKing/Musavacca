@@ -1,305 +1,127 @@
 package space.anatomyuniverse.musavacca.bar.hunger;
 
-//? if <1.21.5 {
-/*import net.minecraft.nbt.Tag;
-*///?}
-//? if <1.21.6 {
-/*import net.minecraft.core.HolderLookup;
-*///?}
-import net.minecraft.nbt.CompoundTag;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
-//? if >=1.21.6 {
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
-import net.neoforged.neoforge.common.util.ValueIOSerializable;
-//?} else {
-/*import net.neoforged.neoforge.common.util.INBTSerializable;
-*///?}
+import net.minecraft.world.food.FoodConstants;
+import net.minecraft.world.food.FoodData;
+import net.neoforged.neoforge.network.PacketDistributor;
+//? if >=1.21.11 {
+/*import net.minecraft.world.level.gamerules.GameRules;
+*///?} else {
+import net.minecraft.world.level.GameRules;
+//?}
 
-//? if >=1.21.6 {
-public final class BonusHungerData implements ValueIOSerializable {
-//?} else {
-/*public final class BonusHungerData implements INBTSerializable<CompoundTag> {
-*///?}
+public final class BonusHungerData {
     public static final int MAX_FOOD = 20;
     public static final int FOOD_PER_PIECE = 5;
-    private int capacity = MAX_FOOD;
-    private int food = MAX_FOOD;
-    private float saturation = MAX_FOOD;
-    private final int[] storedFood = new int[MAX_FOOD / FOOD_PER_PIECE];
-    private final float[] storedSaturation = new float[MAX_FOOD / FOOD_PER_PIECE];
-    private float exhaustion = 0.0F;
-    private int tickTimer = 0;
-    private int lastBaseFood = MAX_FOOD;
-    private float lastBaseSaturation = 0.0F;
-    private boolean baseSnapshotReady = false;
-    private boolean forceBonusEating = false;
-    private boolean hasPendingFinishedFood = false;
-    private int pendingFoodNutrition = 0;
-    private float pendingFoodSaturation = 0.0F;
-    private boolean pendingForceBonusFood = false;
-    private boolean pendingCanAlwaysEat = false;
-    private int lastSyncedFood = Integer.MIN_VALUE;
-    private float lastSyncedSaturation = Float.NaN;
-    private boolean lastSyncedActive = false;
-    private int lastSyncedCapacity = -1;
+    public static final MapCodec<BonusHungerData> CODEC = RecordCodecBuilder.mapCodec(instance -> instance.group(
+            Codec.INT.optionalFieldOf("capacity", 0).forGetter(data -> data.capacity),
+            Codec.INT.optionalFieldOf("food", 0).forGetter(data -> data.food),
+            Codec.FLOAT.optionalFieldOf("saturation", 0.0F).forGetter(data -> data.saturation),
+            Codec.INT.optionalFieldOf("tick_timer", 0).forGetter(data -> data.tickTimer)
+    ).apply(instance, BonusHungerData::new));
 
-    @Override
-    //? if >=1.21.6 {
-    public void serialize(ValueOutput output) {
-    //?} else {
-    /*public CompoundTag serializeNBT(HolderLookup.Provider provider) {
-        CompoundTag output = new CompoundTag();
-    *///?}
-        output.putInt("capacity", this.capacity);
-        output.putInt("food", this.food);
-        output.putFloat("saturation", this.saturation);
-        output.putFloat("exhaustion", this.exhaustion);
-        output.putInt("tick_timer", this.tickTimer);
-        for (int i = 0; i < this.storedFood.length; i++) {
-            output.putInt("stored_food_" + i, this.storedFood[i]);
-            output.putFloat("stored_saturation_" + i, this.storedSaturation[i]);
-        }
-        //? if <1.21.6 {
-        /*return output;
-        *///?}
+    private int capacity;
+    private int food;
+    private float saturation;
+    private int tickTimer;
+    private int lastBaseFood = -1;
+    private float lastBaseSaturation;
+    private BonusHungerSyncPayload lastSynced;
+
+    public BonusHungerData() {}
+
+    private BonusHungerData(int capacity, int food, float saturation, int tickTimer) {
+        this.capacity = Mth.clamp(capacity, 0, MAX_FOOD) / FOOD_PER_PIECE * FOOD_PER_PIECE;
+        this.food = Mth.clamp(food, 0, this.capacity);
+        this.saturation = Float.isFinite(saturation) ? Mth.clamp(saturation, 0.0F, this.food) : 0.0F;
+        this.tickTimer = Math.max(0, tickTimer);
     }
 
-    @Override
-    //? if >=1.21.6 {
-    public void deserialize(ValueInput input) {
-    //?} else {
-    /*public void deserializeNBT(HolderLookup.Provider provider, CompoundTag input) {
-    *///?}
-        //? if >=1.21.5 {
-        this.capacity = Mth.clamp(input.getIntOr("capacity", MAX_FOOD), 0, MAX_FOOD) / FOOD_PER_PIECE * FOOD_PER_PIECE;
-        this.food = Mth.clamp(input.getIntOr("food", MAX_FOOD), 0, this.capacity);
-        this.saturation = Mth.clamp(input.getFloatOr("saturation", (float) MAX_FOOD), 0.0F, this.food);
-        this.exhaustion = Mth.clamp(input.getFloatOr("exhaustion", 0.0F), 0.0F, 40.0F);
-        this.tickTimer = Math.max(0, input.getIntOr("tick_timer", 0));
-        for (int i = 0; i < this.storedFood.length; i++) {
-            this.storedFood[i] =
-                    i < this.capacity / FOOD_PER_PIECE ? 0 : Mth.clamp(input.getIntOr("stored_food_" + i, 0), 0, FOOD_PER_PIECE);
-            this.storedSaturation[i] = Mth.clamp(input.getFloatOr("stored_saturation_" + i, 0.0F), 0.0F, this.storedFood[i]);
-        }
-        //?} else {
-        /*this.capacity =
-                Mth.clamp(input.contains("capacity", Tag.TAG_ANY_NUMERIC) ? input.getInt("capacity") : MAX_FOOD, 0, MAX_FOOD)
-                        / FOOD_PER_PIECE
-                        * FOOD_PER_PIECE;
-        this.food = Mth.clamp(input.contains("food", Tag.TAG_ANY_NUMERIC) ? input.getInt("food") : MAX_FOOD, 0, this.capacity);
-        this.saturation =
-                Mth.clamp(
-                        input.contains("saturation", Tag.TAG_ANY_NUMERIC) ? input.getFloat("saturation") : (float) MAX_FOOD,
-                        0.0F,
-                        this.food);
-        this.exhaustion = Mth.clamp(input.contains("exhaustion", Tag.TAG_ANY_NUMERIC) ? input.getFloat("exhaustion") : 0.0F, 0.0F, 40.0F);
-        this.tickTimer = Math.max(0, input.contains("tick_timer", Tag.TAG_ANY_NUMERIC) ? input.getInt("tick_timer") : 0);
-        for (int i = 0; i < this.storedFood.length; i++) {
-            this.storedFood[i] = i < this.capacity / FOOD_PER_PIECE ? 0 : Mth.clamp(input.getInt("stored_food_" + i), 0, FOOD_PER_PIECE);
-            this.storedSaturation[i] = Mth.clamp(input.getFloat("stored_saturation_" + i), 0.0F, this.storedFood[i]);
-        }
-        *///?}
-        resetTransientState();
-        clampToValidState();
-    }
-
-    private void resetTransientState() {
-        this.lastBaseFood = MAX_FOOD;
-        this.lastBaseSaturation = 0.0F;
-        this.baseSnapshotReady = false;
-        this.forceBonusEating = false;
-        clearPendingFinishedFood();
-        this.lastSyncedFood = Integer.MIN_VALUE;
-        this.lastSyncedSaturation = Float.NaN;
-        this.lastSyncedActive = false;
-        this.lastSyncedCapacity = -1;
-    }
-
-    public int getCapacity() {
-        return this.capacity;
-    }
-
-    public boolean setCapacity(int capacity) {
-        capacity = Mth.clamp(capacity, 0, MAX_FOOD) / FOOD_PER_PIECE * FOOD_PER_PIECE;
-        if (this.capacity == capacity) return false;
-        while (this.capacity > capacity) {
-            this.capacity -= FOOD_PER_PIECE;
-            int index = this.capacity / FOOD_PER_PIECE;
-            int remainingFood = Math.min(this.food, this.capacity);
-            float remainingSaturation = Math.min(this.saturation, remainingFood);
-            this.storedFood[index] = this.food - remainingFood;
-            this.storedSaturation[index] = this.saturation - remainingSaturation;
-            this.food = remainingFood;
-            this.saturation = remainingSaturation;
-        }
-        while (this.capacity < capacity) {
-            int index = this.capacity / FOOD_PER_PIECE;
-            this.food += this.storedFood[index];
-            this.saturation += this.storedSaturation[index];
-            this.storedFood[index] = 0;
-            this.storedSaturation[index] = 0.0F;
-            this.capacity += FOOD_PER_PIECE;
-        }
-        resetTickTimer();
-        clampToValidState();
-        return true;
-    }
-
-    public int getFood() {
-        return this.food;
-    }
-
-    public float getSaturation() {
-        return this.saturation;
-    }
-
-    public int getTickTimer() {
-        return this.tickTimer;
-    }
-
-    public int getLastBaseFood() {
-        return this.lastBaseFood;
-    }
-
-    public float getLastBaseSaturation() {
-        return this.lastBaseSaturation;
-    }
-
-    public boolean isBaseSnapshotReady() {
-        return this.baseSnapshotReady;
-    }
-
-    public boolean isForceBonusEating() {
-        return this.forceBonusEating;
-    }
-
-    public void setForceBonusEating(boolean forceBonusEating) {
-        this.forceBonusEating = forceBonusEating;
-    }
-
-    public boolean hasPendingFinishedFood() {
-        return this.hasPendingFinishedFood;
-    }
-
-    public int getPendingFoodNutrition() {
-        return this.pendingFoodNutrition;
-    }
-
-    public float getPendingFoodSaturation() {
-        return this.pendingFoodSaturation;
-    }
-
-    public boolean isPendingForceBonusFood() {
-        return this.pendingForceBonusFood;
-    }
-
-    public boolean isPendingCanAlwaysEat() {
-        return this.pendingCanAlwaysEat;
-    }
-
-    public void queueFinishedFood(int nutrition, float saturation, boolean forceBonusFood, boolean canAlwaysEat) {
-        if (nutrition <= 0) return;
-        this.hasPendingFinishedFood = true;
-        this.pendingFoodNutrition = nutrition;
-        this.pendingFoodSaturation = saturation;
-        this.pendingForceBonusFood = forceBonusFood;
-        this.pendingCanAlwaysEat = canAlwaysEat;
-    }
-
-    public void clearPendingFinishedFood() {
-        this.hasPendingFinishedFood = false;
-        this.pendingFoodNutrition = 0;
-        this.pendingFoodSaturation = 0.0F;
-        this.pendingForceBonusFood = false;
-        this.pendingCanAlwaysEat = false;
-    }
-
-    public boolean needsFood() {
-        return this.food < this.capacity;
-    }
-
-    public boolean needsSaturation() {
-        return this.saturation < this.food;
-    }
-
-    public boolean hasUsableEnergy() {
-        return this.food > 0 || this.saturation > 0.0F;
-    }
-
-    public void setSaturation(float saturation) {
-        this.saturation = Mth.clamp(saturation, 0.0F, this.food);
-    }
-
-    public void resetTickTimer() {
+    void setCapacity(int capacity) {
+        if (this.capacity == capacity) return;
+        this.capacity = capacity;
+        this.food = Math.min(this.food, capacity);
+        this.saturation = Math.min(this.saturation, this.food);
         this.tickTimer = 0;
     }
 
-    public void increaseTickTimer() {
-        this.tickTimer++;
+    boolean needsFood() {
+        return food < capacity;
     }
 
-    public void rememberBaseSnapshot(int baseFood, float baseSaturation) {
-        this.lastBaseFood = Math.max(0, baseFood);
-        this.lastBaseSaturation = Math.max(0.0F, baseSaturation);
-        this.baseSnapshotReady = true;
+    void remember(FoodData base) {
+        lastBaseFood = base.getFoodLevel();
+        lastBaseSaturation = base.getSaturationLevel();
     }
 
-    public void eat(int nutrition, float saturation) {
-        if (nutrition <= 0) return;
-        this.food = Mth.clamp(this.food + nutrition, 0, this.capacity);
-        this.saturation = Mth.clamp(this.saturation + saturation, 0.0F, this.food);
-        clampToValidState();
-    }
-
-    public void addExhaustion(float amount, boolean canDrainFood) {
-        if (amount <= 0.0F) return;
-        this.exhaustion = Math.min(this.exhaustion + amount, 40.0F);
-        while (this.exhaustion > 4.0F) {
-            this.exhaustion -= 4.0F;
-            if (this.saturation > 0.0F) {
-                this.saturation = Math.max(this.saturation - 1.0F, 0.0F);
-            } else if (canDrainFood && this.food > 0) {
-                this.food = Math.max(this.food - 1, 0);
+    void eatOverflow(FoodData base, int nutrition, float saturation) {
+        if (lastBaseFood >= 0 && capacity > 0) {
+            int overflow = nutrition - Math.max(0, base.getFoodLevel() - lastBaseFood);
+            if (overflow > 0) {
+                food += Math.min(overflow, capacity - food);
+                float unused = saturation - Math.max(0.0F, base.getSaturationLevel() - lastBaseSaturation);
+                this.saturation = Mth.clamp(this.saturation + Math.max(0.0F, unused), 0.0F, food);
             }
         }
-        clampToValidState();
+        remember(base);
     }
 
-    public float drainSaturation(float requested) {
-        if (requested <= 0.0F || this.saturation <= 0.0F) return 0.0F;
-        float drained = Math.min(this.saturation, requested);
-        this.saturation -= drained;
-        clampToValidState();
-        return drained;
+    private int spendSaturation(int steps) {
+        int covered = Math.min(steps, Mth.ceil(saturation));
+        saturation = Math.max(0.0F, saturation - covered);
+        return covered;
     }
 
-    public int drainFood(int requested) {
-        if (requested <= 0 || this.food <= 0) return 0;
-        int drained = Math.min(this.food, requested);
-        this.food -= drained;
-        clampToValidState();
-        return drained;
+    void reconcile(FoodData base) {
+        if (capacity > 0 && lastBaseFood >= 0) {
+            float lostSaturation = lastBaseSaturation - base.getSaturationLevel();
+            if (lostSaturation > 0.0F && saturation > 0.0F) {
+                int covered = spendSaturation(Mth.ceil(lostSaturation));
+                base.setSaturation(Math.min(lastBaseSaturation, base.getSaturationLevel() + covered));
+            }
+            int lostFood = lastBaseFood - base.getFoodLevel();
+            if (lostFood > 0) {
+                int covered = spendSaturation(lostFood);
+                int spent = Math.min(food, lostFood - covered);
+                food -= spent;
+                saturation = Math.min(saturation, food);
+                if (covered + spent > 0) {
+                    base.setFoodLevel(base.getFoodLevel() + covered + spent);
+                    base.setSaturation(Math.min(base.getSaturationLevel(), base.getFoodLevel()));
+                }
+            }
+        }
+        remember(base);
     }
 
-    public boolean shouldSync(boolean active) {
-        return active != this.lastSyncedActive
-                || this.capacity != this.lastSyncedCapacity
-                || this.food != this.lastSyncedFood
-                || Float.compare(this.saturation, this.lastSyncedSaturation) != 0;
+    void heal(ServerPlayer player) {
+        //? if >=1.21.11 {
+        /*boolean natural = ((ServerLevel) player.level()).getGameRules().get(GameRules.NATURAL_HEALTH_REGENERATION);
+        *///?} else {
+        boolean natural = ((ServerLevel) player.level()).getGameRules().getBoolean(GameRules.RULE_NATURAL_REGENERATION);
+        //?}
+        if (!natural || capacity == 0 || player.getHealth() >= player.getMaxHealth() || food * 10 < capacity * 9) {
+            tickTimer = 0;
+            return;
+        }
+        boolean saturated = food >= capacity && saturation > 0.0F;
+        if (++tickTimer < (saturated ? FoodConstants.HEALTH_TICK_COUNT_SATURATED : FoodConstants.HEALTH_TICK_COUNT)) return;
+        float exhaustion = 6.0F * capacity / MAX_FOOD;
+        if (saturated) exhaustion = Math.min(saturation, exhaustion);
+        player.heal(exhaustion / 6.0F);
+        player.causeFoodExhaustion(exhaustion);
+        tickTimer = 0;
     }
 
-    public void markSynced(boolean active) {
-        this.lastSyncedActive = active;
-        this.lastSyncedCapacity = this.capacity;
-        this.lastSyncedFood = this.food;
-        this.lastSyncedSaturation = this.saturation;
-    }
-
-    private void clampToValidState() {
-        this.food = Mth.clamp(this.food, 0, this.capacity);
-        this.saturation = Mth.clamp(this.saturation, 0.0F, this.food);
-        this.exhaustion = Mth.clamp(this.exhaustion, 0.0F, 40.0F);
-        this.tickTimer = Math.max(0, this.tickTimer);
+    void sync(ServerPlayer player, boolean force) {
+        if (!force && lastSynced != null && lastSynced.capacity() == capacity && lastSynced.food() == food
+                && Float.compare(lastSynced.saturation(), saturation) == 0) return;
+        lastSynced = new BonusHungerSyncPayload(capacity, food, saturation);
+        PacketDistributor.sendToPlayer(player, lastSynced);
     }
 }

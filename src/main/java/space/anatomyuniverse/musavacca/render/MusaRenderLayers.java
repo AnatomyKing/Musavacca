@@ -153,7 +153,7 @@ public final class MusaRenderLayers {
         for (var holder : ModBlocks.BLOCKS.getEntries()) {
             Block block = holder.get();
             Properties properties = properties(block);
-            boolean copy = FakeBlockModel.applies(block.defaultBlockState());
+            boolean copy = PearlBlockModel.applies(block.defaultBlockState());
             if (!copy && !properties.any()) continue;
             for (BlockState state : block.getStateDefinition().getPossibleStates()) {
                 //? if >=1.21.5 {
@@ -170,7 +170,7 @@ public final class MusaRenderLayers {
                     /*model = new ForcedBakedModel(model, properties);
                     *///?}
                 }
-                models.put(key, copy ? new FakeBlockModel(state, model, lookup) : model);
+                models.put(key, copy ? new PearlBlockModel(state, model, lookup) : model);
             }
         }
     }
@@ -374,3 +374,5 @@ public final class MusaRenderLayers {
     //?}
 
 }
+
+

@@ -37,7 +37,6 @@ import space.anatomyuniverse.musavacca.entity.mob.basuke.Basuke;
 import space.anatomyuniverse.musavacca.teleport.HexTeleportAddressNetwork;
 import space.anatomyuniverse.musavacca.teleport.HexTeleportDirectory;
 import space.anatomyuniverse.musavacca.teleport.TeleportDeviceIdentity;
-import space.anatomyuniverse.musavacca.tint.MusavaccaTints.MultiHexSource;
 import space.anatomyuniverse.musavacca.tint.MusavaccaTints;
 import space.anatomyuniverse.musavacca.tint.BlockTintData;
 //? if >=1.21.5 {
@@ -65,7 +64,7 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 //?}
 
-public class VocoTableBlockEntity extends BlockEntity implements MultiHexSource {
+public class VocoTableBlockEntity extends BlockEntity {
     private UUID deviceId = UUID.randomUUID();
 
     public UUID getDeviceId() {
@@ -249,7 +248,6 @@ public class VocoTableBlockEntity extends BlockEntity implements MultiHexSource 
         return index >= 0 && index < MULTI_HEX_RECEPTORS.length ? MULTI_HEX_RECEPTORS[index] : null;
     }
 
-    @Override
     public int getHexColor(int index) {
         ReceptorPosition receptor = multiHexReceptor(index);
         return receptor == null ? MusavaccaTints.NO_TINT : this.getPortalHexColorOrNoTint(receptor);
@@ -267,7 +265,7 @@ public class VocoTableBlockEntity extends BlockEntity implements MultiHexSource 
             corners.add(this.getCornerHexColor(receptor));
             var candle = this.candle(receptor);
             if (candle != null) {
-                candles.add(new BlockTintData.Candle(candle.state(), candle.hex(), VocoTableCandleVoxelShapes.renderTranslation(receptor)));
+                candles.add(new BlockTintData.Candle(candle.state(), candle.hex(), VocoTableCandleVoxelShapes.candleOffset(receptor)));
             }
         }
         return new BlockTintData(null, MusavaccaTints.NO_TINT, corners, candles).modelData();
@@ -691,3 +689,5 @@ public class VocoTableBlockEntity extends BlockEntity implements MultiHexSource 
         }
     }
 }
+
+

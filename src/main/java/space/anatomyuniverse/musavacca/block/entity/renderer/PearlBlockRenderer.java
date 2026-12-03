@@ -18,10 +18,10 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import space.anatomyuniverse.musavacca.block.ModBlocks;
+import space.anatomyuniverse.musavacca.block.custom.PearlFlameBlock;
 import space.anatomyuniverse.musavacca.render.BlockTint;
 import space.anatomyuniverse.musavacca.render.DirectRenderTypes;
-import space.anatomyuniverse.musavacca.render.FakeBlockModel;
-import space.anatomyuniverse.musavacca.tint.BlockTintData;
+import space.anatomyuniverse.musavacca.render.PearlBlockModel;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -60,9 +60,9 @@ import net.minecraft.client.renderer.RenderType;
 /*import net.neoforged.neoforge.client.model.data.ModelData;
 *///?}
 
-public final class FakeBlockRenderer<T extends BlockEntity> implements BlockEntityRenderer<T
+public final class PearlBlockRenderer<T extends BlockEntity> implements BlockEntityRenderer<T
         //? if >=1.21.9 {
-        /*, FakeBlockRenderer.State
+        /*, PearlBlockRenderer.State
         *///?}
 > {
     private ModelBlockRenderer tessellator;
@@ -70,7 +70,7 @@ public final class FakeBlockRenderer<T extends BlockEntity> implements BlockEnti
     /*private boolean ambientOcclusion;
     *///?}
 
-    public FakeBlockRenderer(BlockEntityRendererProvider.Context context) {}
+    public PearlBlockRenderer(BlockEntityRendererProvider.Context context) {}
 
     private interface Draw { void draw(PoseStack.Pose pose, VertexConsumer output); }
     private record Batch(RenderType type, Matrix4f transform, List<Draw> quads) {
@@ -126,7 +126,13 @@ public final class FakeBlockRenderer<T extends BlockEntity> implements BlockEnti
     }
     //?}
 
+    static boolean isCurrent(BlockEntity entity) {
+        return !entity.isRemoved() && entity.getLevel() instanceof ClientLevel level
+                && level.getBlockEntity(entity.getBlockPos()) == entity;
+    }
+
     private List<Batch> capture(T entity, ClientLevel level) {
+        if (!isCurrent(entity)) return List.of();
         List<Batch> batches = new ArrayList<>();
         BlockPos pos = entity.getBlockPos();
         BlockState state = entity.getBlockState();
@@ -143,10 +149,10 @@ public final class FakeBlockRenderer<T extends BlockEntity> implements BlockEnti
     }
 
     private void capture(ClientLevel level, BlockPos pos, BlockState state, int dy, List<Batch> output) {
+        if (state.getBlock() instanceof PearlFlameBlock && !PearlFlameBlock.isLit(state)) return;
         if (BlockTint.isPortalCarrier(state) && !BlockTint.hasPortalOverlay(state)) {
             if (!state.is(ModBlocks.VOCO_TABLE.get())) return;
-            var data = level.getModelData(pos).get(BlockTintData.PROPERTY);
-            if (data == null || data.candles().isEmpty()) return;
+            if (BlockTint.readData(level, pos, state).candles().isEmpty()) return;
         }
         Minecraft mc = Minecraft.getInstance();
         Capture capture = new Capture();
@@ -157,8 +163,8 @@ public final class FakeBlockRenderer<T extends BlockEntity> implements BlockEnti
             tessellator = new ModelBlockRenderer(ao, true, mc.getBlockColors());
         }
         var model = mc.getModelManager().getBlockStateModelSet().get(state);
-        if (model instanceof FakeBlockModel fake) model = fake.directModel();
-        else if (BlockTint.isPortalCarrier(state)) return;
+        if (model instanceof PearlBlockModel fake) model = fake.directModel();
+        else if (BlockTint.isPortalCarrier(state) || state.getBlock() instanceof PearlFlameBlock) return;
         tessellator.tesselateBlock((x, y, z, quad, lighting) -> {
             capture.transform.translation(x, y, z);
             QuadInstance copy = new QuadInstance();
@@ -172,8 +178,8 @@ public final class FakeBlockRenderer<T extends BlockEntity> implements BlockEnti
         *///?} else {
         if (tessellator == null) tessellator = new ModelBlockRenderer(mc.getBlockColors());
         var model = mc.getBlockRenderer().getBlockModel(state);
-        if (model instanceof FakeBlockModel fake) model = fake.directModel();
-        else if (BlockTint.isPortalCarrier(state)) return;
+        if (model instanceof PearlBlockModel fake) model = fake.directModel();
+        else if (BlockTint.isPortalCarrier(state) || state.getBlock() instanceof PearlFlameBlock) return;
         PoseStack pose = new PoseStack();
         pose.translate(0, dy, 0);
         RandomSource random = RandomSource.create(state.getSeed(pos));
@@ -276,3 +282,5 @@ public final class FakeBlockRenderer<T extends BlockEntity> implements BlockEnti
         //?}
     }
 }
+
+

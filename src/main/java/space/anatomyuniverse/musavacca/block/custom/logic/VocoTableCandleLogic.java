@@ -51,7 +51,7 @@ public final class VocoTableCandleLogic {
         var current = table.candle(corner);
         VocoTableCandle next;
         if (current == null) {
-            Vec3 offset = VocoTableCandleVoxelShapes.renderTranslation(corner);
+            Vec3 offset = VocoTableCandleVoxelShapes.candleOffset(corner);
             Vec3 localHit = new Vec3(hit.getLocation().x - offset.x, pos.getY() + 1, hit.getLocation().z - offset.z);
             var top = new BlockHitResult(localHit, Direction.UP, pos, false);
             next = VocoTableCandle.place(item, new BlockPlaceContext(player, hand, stack, top));
@@ -173,7 +173,7 @@ public final class VocoTableCandleLogic {
         for (var corner : ReceptorPosition.values()) {
             var candle = table.candle(corner);
             if (candle != null && candle.lit()) {
-                Vec3 offset = VocoTableCandleVoxelShapes.renderTranslation(corner);
+                Vec3 offset = VocoTableCandleVoxelShapes.candleOffset(corner);
                 PearlFlameParticles.animateMounted(
                         candle.state(), level, ground, random, candle.hex(), new Vec3(offset.x, 0, offset.z));
             }
@@ -184,7 +184,7 @@ public final class VocoTableCandleLogic {
         if (!(level instanceof ServerLevel server) || !(level.getBlockEntity(pos) instanceof VocoTableBlockEntity table)) return;
         var candle = table.candle(corner);
         if (candle == null || !candle.lit()) return;
-        var outline = VocoTableCandleVoxelShapes.shape(candle, level, pos, corner, CollisionContext.empty(), false);
+        var outline = VocoTableCandleVoxelShapes.outlineShape(candle, level, pos, corner, CollisionContext.empty());
         table.setCandle(corner, candle.withFlame(false, MusavaccaTints.NO_TINT));
         if (!outline.isEmpty()) {
             var box = outline.bounds();
@@ -205,7 +205,7 @@ public final class VocoTableCandleLogic {
         for (var corner : ReceptorPosition.values()) {
             var candle = table.candle(corner);
             if (candle == null) continue;
-            var shape = VocoTableCandleVoxelShapes.shape(candle, level, pos, corner, context, false);
+            var shape = VocoTableCandleVoxelShapes.outlineShape(candle, level, pos, corner, context);
             if (shape.isEmpty() || shape.closestPointTo(local).orElseThrow().distanceToSqr(local) > 1.0E-8D) continue;
             double distance = shape.bounds().getCenter().distanceToSqr(local);
             if (distance < best) {
@@ -221,3 +221,5 @@ public final class VocoTableCandleLogic {
         level.gameEvent(player, GameEvent.BLOCK_CHANGE, pos);
     }
 }
+
+

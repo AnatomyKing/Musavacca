@@ -2,11 +2,13 @@ package space.anatomyuniverse.musavacca.render;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import space.anatomyuniverse.musavacca.MusaCore;
@@ -124,6 +126,19 @@ public final class BlockTint {
         return false;
     }
 
+    public static BlockTintData readData(BlockAndTintGetter level, BlockPos pos, BlockState state) {
+        if (state.is(ModBlocks.MUSAVACCA_DOOR.get()) && state.getValue(MusavaccaPortalDoorBlock.HALF) == DoubleBlockHalf.UPPER) {
+            pos = pos.below();
+            if (!level.getBlockState(pos).is(state.getBlock())) return BlockTintData.EMPTY;
+        }
+        BlockTintData data;
+        if (level instanceof ClientLevel client) {
+            var entity = client.getBlockEntity(pos);
+            data = entity == null || entity.isRemoved() ? null : entity.getModelData().get(BlockTintData.PROPERTY);
+        } else data = level.getModelData(pos).get(BlockTintData.PROPERTY);
+        return data == null ? BlockTintData.EMPTY : data;
+    }
+
     @Nullable
     public static BlockTint forImbued(int hex) {
         return MusavaccaTints.hasTint(hex)
@@ -148,8 +163,8 @@ public final class BlockTint {
             BlockState state = level.getBlockState(neighbor);
             boolean sameAppearance = false;
             if (state.is(ModBlocks.IMBUED_BLOCK.get()) || state.getBlock() instanceof ImbuedShape) {
-                BlockTintData data = level.getModelData(neighbor).get(BlockTintData.PROPERTY);
-                if (data == null || data.material() == null) continue;
+                BlockTintData data = readData(level, neighbor, state);
+                if (data.material() == null) continue;
                 state = data.material();
                 sameAppearance = state == material && data.hex() == hex;
             }
@@ -510,3 +525,5 @@ public final class BlockTint {
     }
     //?}
 }
+
+

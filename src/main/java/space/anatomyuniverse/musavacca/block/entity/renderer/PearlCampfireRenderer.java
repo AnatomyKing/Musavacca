@@ -1,7 +1,6 @@
 package space.anatomyuniverse.musavacca.block.entity.renderer;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.CampfireRenderer;
@@ -28,11 +27,11 @@ import net.minecraft.client.renderer.MultiBufferSource;
 *///?} else {
 public final class PearlCampfireRenderer implements BlockEntityRenderer<PearlCampfireBlockEntity> {
 //?}
-    private final FakeBlockRenderer<PearlCampfireBlockEntity> blocks;
+    private final PearlBlockRenderer<PearlCampfireBlockEntity> blocks;
     private final CampfireRenderer renderer;
 
     public PearlCampfireRenderer(BlockEntityRendererProvider.Context context) {
-        blocks = new FakeBlockRenderer<>(context);
+        blocks = new PearlBlockRenderer<>(context);
         renderer = new CampfireRenderer(context);
     }
 
@@ -45,7 +44,7 @@ public final class PearlCampfireRenderer implements BlockEntityRenderer<PearlCam
     public int getViewDistance() { return blocks.getViewDistance(); }
 
     //? if >=1.21.9 {
-    /*public static final class State extends FakeBlockRenderer.State {
+    /*public static final class State extends PearlBlockRenderer.State {
         private CampfireRenderState campfire;
     }
 
@@ -58,7 +57,7 @@ public final class PearlCampfireRenderer implements BlockEntityRenderer<PearlCam
     public void extractRenderState(PearlCampfireBlockEntity entity, State state, float partialTick, Vec3 camera,
                                    ModelFeatureRenderer.CrumblingOverlay overlay) {
         blocks.extractRenderState(entity, state, partialTick, camera, overlay);
-        if (!(entity.getLevel() instanceof ClientLevel)) {
+        if (!PearlBlockRenderer.isCurrent(entity)) {
             state.campfire = null;
             return;
         }
@@ -84,7 +83,7 @@ public final class PearlCampfireRenderer implements BlockEntityRenderer<PearlCam
                 , camera
                 //?}
         );
-        if (!(entity.getLevel() instanceof ClientLevel)) return;
+        if (!PearlBlockRenderer.isCurrent(entity)) return;
         //? if >=1.21.5 {
         renderer.render(entity.originalBlockEntity(), partialTick, pose, buffers, light, overlay, camera);
         //?} else {
@@ -93,3 +92,5 @@ public final class PearlCampfireRenderer implements BlockEntityRenderer<PearlCam
     }
     //?}
 }
+
+

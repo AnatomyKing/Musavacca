@@ -41,10 +41,17 @@ public final class BalanceHud {
         Minecraft minecraft = Minecraft.getInstance();
         Player player = minecraft.player;
         int required = ClientBalanceData.getWarningAmount();
-        if (required > 0) {
-            if (!canWarn(minecraft, player) || hasScreen(minecraft)) return;
-            draw(graphics, minecraft, player, required, ClientBalanceData.getWarningAlpha());
-        } else if (shouldRender(minecraft, player)) draw(graphics, minecraft, player, ClientBalanceData.getBalance(), 255);
+        if (required > 0 ? !canWarn(minecraft, player) || hasScreen(minecraft) : !shouldRender(minecraft, player)) return;
+        int alpha = required > 0 ? ClientBalanceData.getWarningAlpha() : 255;
+        if (alpha < 4) return;
+        //? if >=26.2 {
+        /*var hud = minecraft.gui.hud;
+        *///?} else {
+        var hud = minecraft.gui;
+        //?}
+        int height = required > 0 ? Math.max(49, hud.rightHeight) : hud.rightHeight;
+        draw(graphics, minecraft, required > 0 ? required : ClientBalanceData.getBalance(), alpha, graphics.guiHeight() - height);
+        hud.rightHeight = height + 10;
     }
 
     //? if >=26.1 {
@@ -63,7 +70,7 @@ public final class BalanceHud {
         /*graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 400);
         *///?}
-        draw(graphics, minecraft, player, required, alpha);
+        draw(graphics, minecraft, required, alpha, warningY(graphics, player));
         //? if <1.21.6 {
         /*graphics.flush();
         graphics.pose().popPose();
@@ -71,17 +78,15 @@ public final class BalanceHud {
     }
 
     //? if >=26.1 {
-    /*private static void draw(GuiGraphicsExtractor graphics, Minecraft minecraft, Player player, int amount, int alpha) {
+    /*private static void draw(GuiGraphicsExtractor graphics, Minecraft minecraft, int amount, int alpha, int y) {
     *///?} else {
-    private static void draw(GuiGraphics graphics, Minecraft minecraft, Player player, int amount, int alpha) {
+    private static void draw(GuiGraphics graphics, Minecraft minecraft, int amount, int alpha, int y) {
     //?}
-        if (alpha < 4) return;
         Font font = minecraft.font;
         String text = Integer.toString(amount);
         int textWidth = font.width(text);
         int totalWidth = textWidth + 1 + 9;
         int right = graphics.guiWidth() / 2 + 91;
-        int y = getY(graphics, player);
         int textX = right - totalWidth;
         int iconX = textX + textWidth + 1;
         drawOutlinedString(graphics, font, text, textX, y + 1, alpha);
@@ -119,9 +124,9 @@ public final class BalanceHud {
     }
 
     //? if >=26.1 {
-    /*private static int getY(GuiGraphicsExtractor graphics, Player player) {
+    /*private static int warningY(GuiGraphicsExtractor graphics, Player player) {
     *///?} else {
-    private static int getY(GuiGraphics graphics, Player player) {
+    private static int warningY(GuiGraphics graphics, Player player) {
     //?}
         int y = graphics.guiHeight() - 49;
         if (player.isEyeInFluid(FluidTags.WATER) || player.getAirSupply() < player.getMaxAirSupply()) {

@@ -2,7 +2,6 @@ package space.anatomyuniverse.musavacca.bar.hunger;
 
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
@@ -50,8 +49,10 @@ public final class BonusHungerHud {
     //?}
         Minecraft minecraft = Minecraft.getInstance();
         //? if >=26.2 {
-        /*if (minecraft.gui.hud.isHidden()) return;
+        /*var hud = minecraft.gui.hud;
+        if (hud.isHidden()) return;
         *///?} else {
+        var hud = minecraft.gui;
         if (minecraft.options.hideGui) return;
         //?}
         Player player = minecraft.player;
@@ -67,74 +68,21 @@ public final class BonusHungerHud {
         var halfSprite = hungerEffect ? FOOD_HALF_HUNGER : FOOD_HALF;
         var fullSprite = hungerEffect ? FOOD_FULL_HUNGER : FOOD_FULL;
         int right = graphics.guiWidth() / 2 + 91;
-        int baseY = getBonusFoodY(graphics, player);
-        boolean shouldJitter = shouldJitter(food, saturation, player.tickCount);
+        int baseY = graphics.guiHeight() - hud.rightHeight;
+        boolean jitter = saturation <= 0.0F && player.tickCount % (food * 3 + 1) == 0;
         RANDOM.setSeed((long) player.tickCount * 312871L);
         for (int slot = 0; slot < (capacity + 1) / 2; slot++) {
             int x = right - slot * 8 - 9;
-            int y = baseY;
-            if (shouldJitter) {
-                y += RANDOM.nextInt(3) - 1;
-            }
-            int pointsInSlot = food - slot * 2;
-            drawFoodIcon(graphics, x, y, pointsInSlot, emptySprite, halfSprite, fullSprite);
+            int y = baseY + (jitter ? RANDOM.nextInt(3) - 1 : 0);
+            int points = food - slot * 2;
+            drawSprite(graphics, emptySprite, x, y);
+            if (points > 0) drawSprite(graphics, points >= 2 ? fullSprite : halfSprite, x, y);
         }
-    }
-
-    //? if >=26.1 {
-    /*private static int getBonusFoodY(GuiGraphicsExtractor graphics, Player player) {
-    *///?} else {
-    private static int getBonusFoodY(GuiGraphics graphics, Player player) {
-    //?}
-        int y = graphics.guiHeight() - 49;
-        if (shouldReserveAirBubbleRow(player)) {
-            y -= 10;
-        }
-        return y;
-    }
-
-    private static boolean shouldReserveAirBubbleRow(Player player) {
-        return player.isEyeInFluid(FluidTags.WATER) || player.getAirSupply() < player.getMaxAirSupply();
+        hud.rightHeight += 10;
     }
 
     private static boolean shouldHideForMountHealth(Player player) {
         return player.getVehicle() instanceof LivingEntity vehicle && vehicle.isAlive() && vehicle.getMaxHealth() > 0.0F;
-    }
-
-    private static boolean shouldJitter(int food, float saturation, int tickCount) {
-        if (saturation > 0.0F) return false;
-        int interval = food * 3 + 1;
-        return interval > 0 && tickCount % interval == 0;
-    }
-
-    //? if >=26.1 {
-    /*private static void drawFoodIcon(
-            GuiGraphicsExtractor graphics,
-            int x,
-            int y,
-            int pointsInSlot,
-            Identifier emptySprite,
-            Identifier halfSprite,
-            Identifier fullSprite) {
-    *///?} else if >=1.21.11 {
-    /*private static void drawFoodIcon(
-            GuiGraphics graphics, int x, int y, int pointsInSlot, Identifier emptySprite, Identifier halfSprite, Identifier fullSprite) {
-    *///?} else {
-    private static void drawFoodIcon(
-            GuiGraphics graphics,
-            int x,
-            int y,
-            int pointsInSlot,
-            ResourceLocation emptySprite,
-            ResourceLocation halfSprite,
-            ResourceLocation fullSprite) {
-    //?}
-        drawSprite(graphics, emptySprite, x, y);
-        if (pointsInSlot >= 2) {
-            drawSprite(graphics, fullSprite, x, y);
-        } else if (pointsInSlot == 1) {
-            drawSprite(graphics, halfSprite, x, y);
-        }
     }
 
     //? if >=26.1 {

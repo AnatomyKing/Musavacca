@@ -4,12 +4,11 @@ package space.anatomyuniverse.musavacca.entity.mob.bananacow;
 /*import net.minecraft.nbt.Tag;
 *///?}
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -19,12 +18,18 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemUtils;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.common.IShearable;
+import net.neoforged.neoforge.event.EventHooks;
+//? if >=26.3 {
+/*import net.minecraft.util.Prediction;
+*///?}
 import org.jetbrains.annotations.NotNull;
+import space.anatomyuniverse.musavacca.bar.hunger.BonusHungerEvents;
 import space.anatomyuniverse.musavacca.item.ModItems;
 
 import java.util.List;
@@ -47,6 +52,7 @@ public class BananaCow extends Cow implements IShearable {
     public static final int PEEL_STAGE_PEELD = 2;
     public static final int MAX_VISIBLE_EATEN_BITES = 2;
     public static final int MAX_EATEN_BITES_BEFORE_DEATH = 3;
+    private static final FoodProperties BITE_FOOD = new FoodProperties.Builder().nutrition(6).saturationModifier(1.2F).build();
     public static final String TAG_PEEL_STAGE = "BananaCowPeelStage";
     private static final String TAG_EATEN_BITES = "BananaCowEatenBites";
     private static final byte EAT_ANIMATION_EVENT = 10;
@@ -119,7 +125,7 @@ public class BananaCow extends Cow implements IShearable {
         if (!this.canBananaCowBeShearedAgain()) return List.of();
         this.setPeelStage(this.getPeelStage() + 1);
         if (level instanceof ServerLevel serverLevel) {
-            this.playBananaCowSound(serverLevel, SoundEvents.SHEEP_SHEAR, 1.0F, 1.0F);
+            serverLevel.playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.SHEEP_SHEAR, SoundSource.NEUTRAL, 1.0F, 1.0F);
         }
         return List.of(new ItemStack(ModItems.BANANA_PELLIS.get()));
     }
@@ -201,35 +207,47 @@ public class BananaCow extends Cow implements IShearable {
             return InteractionResult.SUCCESS;
         }
         if (player.isShiftKeyDown() && this.canBananaCowBeEaten()) {
-            if (this.level() instanceof ServerLevel serverLevel) {
-                this.eatBananaCow(serverLevel, player);
-            }
+            if (player.isUsingItem() || !BonusHungerEvents.canEat(player)) return InteractionResult.PASS;
+            if (this.level() instanceof ServerLevel serverLevel && !this.eatBananaCow(serverLevel, player, hand))
+                return InteractionResult.FAIL;
             return InteractionResult.SUCCESS;
         }
         return super.mobInteract(player, hand);
     }
 
-    private void eatBananaCow(@NotNull ServerLevel level, @NotNull Player player) {
+    private boolean eatBananaCow(ServerLevel level, Player player, InteractionHand hand) {
+        ItemStack bite = new ItemStack(ModItems.VACACA.get());
+        bite.set(DataComponents.FOOD, BITE_FOOD);
+        int duration = bite.getUseDuration(player);
+        //? if >=1.21.5 {
+        if (EventHooks.onItemUseStart(player, bite, hand, duration) <= 0) return false;
+        //?} else {
+        /*if (EventHooks.onItemUseStart(player, bite, duration) <= 0) return false;
+        *///?}
+        if (bite.isEmpty() || !bite.has(DataComponents.FOOD)) return false;
+        //? if >=1.21.2 {
+        if (!bite.has(DataComponents.CONSUMABLE)) return false;
+        //?}
+        ItemStack consumed = bite.copy();
+        ItemStack result = bite.finishUsingItem(level, player);
+        if (result.is(ModItems.VACACA)) result = ItemStack.EMPTY;
+        result = EventHooks.onItemUseFinish(player, consumed, 0, result);
+        if (!result.isEmpty() && !result.is(ModItems.VACACA)) {
+            //? if >=26.3 {
+            /*player.getInventory().placeItemBackInInventory(result, Prediction.SERVER_ONLY);
+            *///?} else {
+            player.getInventory().placeItemBackInInventory(result);
+            //?}
+        }
         int nextBites = Mth.clamp(this.getEatenBites() + 1, 0, MAX_EATEN_BITES_BEFORE_DEATH);
         this.setEatenBites(nextBites);
-        player.getFoodData().eat(6, 1.2F);
-        this.playBananaCowSound(level, SoundEvents.GENERIC_EAT, 1.0F, 1.0F);
-        this.playBananaCowSound(level, SoundEvents.PLAYER_BURP, 0.55F, 1.15F);
         float damage = nextBites >= MAX_EATEN_BITES_BEFORE_DEATH ? 1000.0F : 2.0F;
         //? if >=1.21.2 {
         this.hurtServer(level, this.damageSources().playerAttack(player), damage);
         //?} else {
         /*this.hurt(this.damageSources().playerAttack(player), damage);
         *///?}
-    }
-
-    private void playBananaCowSound(@NotNull ServerLevel level, @NotNull SoundEvent sound, float volume, float pitch) {
-        level.playSound(null, this.getX(), this.getY(), this.getZ(), sound, SoundSource.NEUTRAL, volume, pitch);
-    }
-
-    private void playBananaCowSound(@NotNull ServerLevel level, @NotNull Holder<SoundEvent> sound, float volume, float pitch) {
-        level.playSeededSound(
-                null, this.getX(), this.getY(), this.getZ(), sound, SoundSource.NEUTRAL, volume, pitch, this.getRandom().nextLong());
+        return true;
     }
 
     @Override

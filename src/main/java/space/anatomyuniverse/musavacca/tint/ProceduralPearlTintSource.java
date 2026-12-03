@@ -24,7 +24,7 @@ public final class ProceduralPearlTintSource {
         float baseChromaLimit = adaptToGray ? gamutChromaLimit(base.l(), wrap360(base.h()), linear) : 0.0F;
         float saturation = rgbSaturation(rgb);
         for (int i = 0; i < colors.length; i++) {
-            int tone = grays.get(i);
+            int tone = clamp255(Math.round(grays.get(i) * settings.grayscaleMultiplier()));
             float gray = clamp01(tone / 255.0F);
             float t = colors.length <= 1 ? 0.0F : i / (float) (colors.length - 1);
             float carrierL = adaptToGray ? perceptualGrayLightness(gray) : 0.0F;

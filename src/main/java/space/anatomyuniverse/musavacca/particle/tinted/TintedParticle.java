@@ -6,7 +6,6 @@ import net.minecraft.client.particle.Particle;
 import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import org.joml.Quaternionf;
-import space.anatomyuniverse.musavacca.tint.TintSpriteSources;
 import space.anatomyuniverse.musavacca.tint.SpriteTint;
 
 import java.util.Optional;
@@ -58,7 +57,7 @@ public final class TintedParticle extends SingleQuadParticle {
     private void updatePalette() {
         if (paletteSprite == sprite) return;
         paletteSprite = sprite;
-        var data = sprite == null ? null : TintSpriteSources.maskData(sprite, tint.settings().dynamic());
+        var data = sprite == null ? null : SpriteTint.maskData(sprite, tint.settings().dynamic());
         layers = data == null ? null : data.masks();
         if (layers == null) {
             tones = null;
@@ -261,3 +260,5 @@ public final class TintedParticle extends SingleQuadParticle {
         int musavacca$light(float partialTick);
     }
 }
+
+

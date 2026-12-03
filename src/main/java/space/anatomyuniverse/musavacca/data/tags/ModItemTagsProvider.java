@@ -6,6 +6,7 @@ import net.minecraft.data.PackOutput;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
+import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredItem;
 import space.anatomyuniverse.musavacca.MusaCore;
@@ -39,7 +40,7 @@ public final class ModItemTagsProvider extends KeyTagProvider<Item> {
     /*public ModItemTagsProvider(
             PackOutput output,
             CompletableFuture<HolderLookup.Provider> lookupProvider,
-            CompletableFuture<TagsProvider.TagLookup<Block>> blockTagsProvider) {
+            CompletableFuture<TagLookup<Block>> blockTagsProvider) {
         super(output, lookupProvider, blockTagsProvider);
     *///?}
     }
@@ -67,6 +68,18 @@ public final class ModItemTagsProvider extends KeyTagProvider<Item> {
         tag(ItemTags.WOODEN_TRAPDOORS).add(key(ModBlocks.MUSAVACCA_TRAPDOOR));
         tag(ItemTags.WOODEN_PRESSURE_PLATES).add(key(ModBlocks.MUSAVACCA_PRESSURE_PLATE));
         tag(ItemTags.WOODEN_BUTTONS).add(key(ModBlocks.MUSAVACCA_BUTTON));
+        tag(Tags.Items.FOODS)
+                .add(key(ModItems.VACACA))
+                .add(key(ModItems.MUSAVACCA_EXUDATE))
+                .add(key(ModItems.POTASSIUM_SWORD))
+                .add(key(ModItems.POTASSIUM_PICKAXE))
+                .add(key(ModItems.POTASSIUM_AXE))
+                .add(key(ModItems.POTASSIUM_SHOVEL))
+                .add(key(ModItems.POTASSIUM_HOE))
+                .add(key(ModItems.POTASSIUM_HELMET))
+                .add(key(ModItems.POTASSIUM_CHESTPLATE))
+                .add(key(ModItems.POTASSIUM_LEGGINGS))
+                .add(key(ModItems.POTASSIUM_BOOTS));
         tag(ItemTags.SWORDS).add(key(ModItems.POTASSIUM_SWORD));
         tag(ItemTags.PICKAXES).add(key(ModItems.POTASSIUM_PICKAXE));
         tag(ItemTags.AXES).add(key(ModItems.POTASSIUM_AXE));
